@@ -11,3 +11,11 @@ def test_search_returns_the_closest_chunks_first(db):
 
     assert search(db, [0.1, 0.9, 0], limit=2) == [VPN, LEAVE]
     assert search(db, [0.9, 0.1, 0], limit=1) == [LEAVE]
+
+
+def test_saving_again_replaces_the_old_chunks(db):
+    create_schema(db, dimensions=3)
+    save_chunks(db, [LEAVE, VPN], [[1, 0, 0], [0, 1, 0]])
+    save_chunks(db, [VPN], [[0, 1, 0]])
+
+    assert search(db, [1, 0, 0], limit=10) == [VPN]
