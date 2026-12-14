@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     # SecretStr hides the value if the settings are ever printed or logged.
     groq_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
+    # The default matches docker-compose.yml.
+    database_url: str = "postgresql://helpdesk:helpdesk@localhost:5433/helpdesk"
 
     @property
     def api_key(self) -> SecretStr | None:

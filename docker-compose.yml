@@ -1,0 +1,19 @@
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18 # Postgres with the pgvector extension
+    environment:
+      POSTGRES_USER: helpdesk
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-helpdesk} # local development only
+      POSTGRES_DB: helpdesk
+    ports:
+      - "127.0.0.1:5433:5432" # reachable from this machine only
+    volumes:
+      - db-data:/var/lib/postgresql # keeps the data when the container is recreated
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "helpdesk", "-d", "helpdesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
