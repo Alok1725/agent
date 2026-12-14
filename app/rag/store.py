@@ -6,12 +6,40 @@ from app.rag.chunking import Chunk
 
 
 def create_schema(conn: psycopg.Connection, dimensions: int) -> None:
-    pass
+    conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    # A column type can't be a query parameter, so force the value to be an integer.
+    conn.execute(
+        f"""
+        CREATE TABLE IF NOT EXISTS policy_chunks (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            document text NOT NULL,
+            section text NOT NULL,
+            content text NOT NULL,
+            embedding vector({int(dimensions)}) NOT NULL
+        )
+        """
+    )
 
 
 def save_chunks(conn: psycopg.Connection, chunks: list[Chunk], vectors: list[list[float]]) -> None:
-    pass
+    with conn.transaction(), conn.cursor() as cursor:
+        cursor.executemany(
+            "INSERT INTO policy_chunks (document, section, content, embedding) "
+            "VALUES (%s, %s, %s, %s::vector)",
+            [
+                # pgvector reads the text form "[1, 2, 3]".
+                (chunk.document, chunk.section, chunk.text, str(vector))
+                for chunk, vector in zip(chunks, vectors, strict=True)
+            ],
+        )
 
 
 def search(conn: psycopg.Connection, query_vector: list[float], limit: int = 4) -> list[Chunk]:
-    return []
+    # <=> is cosine distance: smaller means closer in meaning. With a few dozen
+    # rows Postgres compares every one, so no vector index is needed yet.
+    rows = conn.execute(
+        "SELECT document, section, content FROM policy_chunks "
+        "ORDER BY embedding <=> %s::vector LIMIT %s",
+        (str(query_vector), limit),
+    ).fetchall()
+    return [Chunk(*row) for row in rows]
