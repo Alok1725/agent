@@ -7,3 +7,8 @@
 ## 14 Dec: step 2 (chunking)
 - The first chunker glued a document's introduction onto its title and kept empty
   sections. A second test caught both before any real document was loaded.
+
+## 15 Dec: step 2 (embeddings and pgvector)
+- Vector search always returns something: "Can I bring my dog to the office?" got
+  office-day and VPN sections. The agent must judge whether the results really
+  answer the question, and say it doesn't know when they don't.
