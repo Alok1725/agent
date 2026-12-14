@@ -2,6 +2,9 @@
 
 from dataclasses import dataclass
 
+# Embedding models only read a limited amount of text, so chunks are kept small.
+MAX_CHARS = 1000
+
 
 @dataclass(frozen=True)
 class Chunk:
@@ -14,6 +17,7 @@ def chunk_markdown(markdown: str) -> list[Chunk]:
     """One chunk per '## ' section; the '# ' line is the document title.
 
     Text before the first section becomes an 'Introduction' chunk.
+    A section longer than MAX_CHARS becomes several chunks.
     """
     preamble, *sections = markdown.split("\n## ")
     title_line, _, introduction = preamble.partition("\n")
@@ -24,4 +28,22 @@ def chunk_markdown(markdown: str) -> list[Chunk]:
         heading, _, body = section.partition("\n")
         parts.append((heading.strip(), body))
 
-    return [Chunk(title, heading, body.strip()) for heading, body in parts if body.strip()]
+    return [
+        Chunk(title, heading, piece)
+        for heading, body in parts
+        for piece in _split_by_size(body.strip())
+    ]
+
+
+def _split_by_size(text: str) -> list[str]:
+    """Pack whole paragraphs into pieces of up to MAX_CHARS.
+
+    A single paragraph longer than the limit is kept whole, not cut mid-sentence.
+    """
+    pieces: list[str] = []
+    for paragraph in filter(None, text.split("\n\n")):
+        if pieces and len(pieces[-1]) + len(paragraph) + 2 <= MAX_CHARS:
+            pieces[-1] += "\n\n" + paragraph
+        else:
+            pieces.append(paragraph)
+    return pieces
