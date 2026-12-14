@@ -31,3 +31,14 @@ Employees get 12 days a year.
         Chunk("Leave Policy", "Introduction", "This policy applies to all employees."),
         Chunk("Leave Policy", "Sick leave", "Employees get 12 days a year."),
     ]
+
+
+def test_splits_a_long_section_between_paragraphs():
+    first, second, third = "a" * 400, "b" * 400, "c" * 400
+    text = f"# IT Policy\n\n## Passwords\n{first}\n\n{second}\n\n{third}\n"
+
+    # Paragraphs stay whole and are packed together up to the size limit.
+    assert chunk_markdown(text) == [
+        Chunk("IT Policy", "Passwords", f"{first}\n\n{second}"),
+        Chunk("IT Policy", "Passwords", third),
+    ]
