@@ -11,4 +11,12 @@ class Chunk:
 
 
 def chunk_markdown(markdown: str) -> list[Chunk]:
-    return []
+    """One chunk per '## ' section; the '# ' line is the document title."""
+    title, *sections = markdown.split("\n## ")
+    title = title.removeprefix("# ").strip()
+
+    chunks = []
+    for section in sections:
+        heading, _, body = section.partition("\n")
+        chunks.append(Chunk(title, heading.strip(), body.strip()))
+    return chunks
