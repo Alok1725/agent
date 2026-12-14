@@ -21,8 +21,10 @@ def create_schema(conn: psycopg.Connection, dimensions: int) -> None:
     )
 
 
-def save_chunks(conn: psycopg.Connection, chunks: list[Chunk], vectors: list[list[float]]) -> None:
+def replace_chunks(conn: psycopg.Connection, chunks: list[Chunk], vectors: list[list[float]]) -> None:
+    """Swap in a new set of chunks. If anything fails, the old set stays."""
     with conn.transaction(), conn.cursor() as cursor:
+        cursor.execute("DELETE FROM policy_chunks")
         cursor.executemany(
             "INSERT INTO policy_chunks (document, section, content, embedding) "
             "VALUES (%s, %s, %s, %s::vector)",
