@@ -51,4 +51,9 @@ def _split_by_size(text: str) -> list[str]:
 
 
 def load_chunks(directory: Path) -> list[Chunk]:
-    return []
+    """Chunk every .md file in a folder, in filename order."""
+    return [
+        chunk
+        for path in sorted(directory.glob("*.md"))
+        for chunk in chunk_markdown(path.read_text(encoding="utf-8"))
+    ]
