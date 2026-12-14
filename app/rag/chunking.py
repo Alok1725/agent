@@ -1,6 +1,7 @@
 """Split policy documents into small pieces that can be searched and cited."""
 
 from dataclasses import dataclass
+from pathlib import Path
 
 # Embedding models only read a limited amount of text, so chunks are kept small.
 MAX_CHARS = 1000
@@ -47,3 +48,7 @@ def _split_by_size(text: str) -> list[str]:
         else:
             pieces.append(paragraph)
     return pieces
+
+
+def load_chunks(directory: Path) -> list[Chunk]:
+    return []

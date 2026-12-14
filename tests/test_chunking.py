@@ -1,4 +1,4 @@
-from app.rag.chunking import Chunk, chunk_markdown
+from app.rag.chunking import Chunk, chunk_markdown, load_chunks
 
 
 def test_splits_a_document_at_its_section_headings():
@@ -42,3 +42,11 @@ def test_splits_a_long_section_between_paragraphs():
         Chunk("IT Policy", "Passwords", f"{first}\n\n{second}"),
         Chunk("IT Policy", "Passwords", third),
     ]
+
+
+def test_loads_every_markdown_file_in_a_folder(tmp_path):
+    (tmp_path / "b.md").write_text("# B\n\n## Two\nsecond", encoding="utf-8")
+    (tmp_path / "a.md").write_text("# A\n\n## One\nfirst", encoding="utf-8")
+    (tmp_path / "ignore.txt").write_text("# C\n\n## Three\nthird", encoding="utf-8")
+
+    assert load_chunks(tmp_path) == [Chunk("A", "One", "first"), Chunk("B", "Two", "second")]
