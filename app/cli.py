@@ -78,9 +78,11 @@ async def chat() -> None:
 
 
 def main() -> None:
-    # The Windows console defaults to a narrow encoding that crashes on characters
-    # such as a no-break space, which models often produce.
+    # Windows defaults to a narrow text encoding: output crashes on characters such as a
+    # no-break space, and piped input garbles characters such as fullwidth letters, so
+    # the guardrails would check garbage instead of what the user typed.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stdin.reconfigure(encoding="utf-8", errors="replace")
     asyncio.run(chat())
 
 
