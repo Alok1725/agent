@@ -23,13 +23,15 @@ def load_sample_data(conn: psycopg.Connection) -> None:
     conn.execute((HERE / "seed.sql").read_text(encoding="utf-8"))
 
 
-def create_readonly_role(conn: psycopg.Connection, password: str) -> None:
+def create_readonly_role(
+    conn: psycopg.Connection, password: str, role_name: str = READONLY_ROLE
+) -> None:
     """A database login that can read the employee tables and nothing else.
 
     The MCP server connects as this role, so even a bug or a trick in the server
     cannot change or delete data.
     """
-    role = sql.Identifier(READONLY_ROLE)
+    role = sql.Identifier(role_name)
     # Role names and passwords can't be query parameters, so they are quoted safely.
     conn.execute(
         sql.SQL(
@@ -40,7 +42,7 @@ def create_readonly_role(conn: psycopg.Connection, password: str) -> None:
                 END IF;
             END $$
             """
-        ).format(name=sql.Literal(READONLY_ROLE), role=role)
+        ).format(name=sql.Literal(role_name), role=role)
     )
     conn.execute(
         sql.SQL("ALTER ROLE {role} WITH LOGIN PASSWORD {password} NOSUPERUSER NOCREATEDB NOCREATEROLE").format(
@@ -57,7 +59,7 @@ def main() -> None:
     with psycopg.connect(settings.database_url, autocommit=True) as conn:
         create_tables(conn)
         load_sample_data(conn)
-        create_readonly_role(conn, settings.readonly_password)
+        create_readonly_role(conn, settings.readonly_password, settings.readonly_role)
     print("Employee tables, sample data and read-only login are ready.")
 
 

@@ -8,6 +8,10 @@ from app.config import Settings
 from app.employees.setup import create_readonly_role, create_tables, load_sample_data
 from app.rag.store import create_schema
 
+# Roles belong to the whole Postgres server, so tests use a login of their own and
+# never touch the real one.
+TEST_ROLE = "helpdesk_readonly_test"
+
 
 @pytest.fixture(scope="session")
 def test_database_url():
@@ -42,5 +46,5 @@ def employees(db):
 def readonly_url(employees, test_database_url):
     """Connection string for the read-only login on the test database."""
     create_schema(employees, dimensions=3)  # the policy table, which that login must not read
-    create_readonly_role(employees, "secret-for-test")
-    return make_conninfo(test_database_url, user="helpdesk_readonly", password="secret-for-test")
+    create_readonly_role(employees, "secret-for-test", TEST_ROLE)
+    return make_conninfo(test_database_url, user=TEST_ROLE, password="secret-for-test")

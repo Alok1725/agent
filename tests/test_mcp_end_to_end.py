@@ -21,6 +21,7 @@ def server_env(readonly_url, **identity):
     return {
         **os.environ,
         "DATABASE_URL": urlunsplit(parts._replace(path="/helpdesk_test")),
+        "READONLY_ROLE": "helpdesk_readonly_test",
         "READONLY_PASSWORD": "secret-for-test",
         **identity,
     }
