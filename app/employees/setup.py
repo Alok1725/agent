@@ -12,6 +12,7 @@ from app.config import Settings
 HERE = Path(__file__).parent
 READONLY_ROLE = "helpdesk_readonly"
 READONLY_TABLES = ("employees", "leave_balances", "assets")
+APP_ROLE = "helpdesk_app"
 
 
 def create_tables(conn: psycopg.Connection) -> None:
@@ -57,6 +58,10 @@ def create_readonly_role(
                 table=sql.Identifier(table), role=sql.Identifier(role_name)
             )
         )
+
+
+def create_app_role(conn: psycopg.Connection, password: str, role_name: str = APP_ROLE) -> None:
+    create_login(conn, role_name, password)
 
 
 def main() -> None:
