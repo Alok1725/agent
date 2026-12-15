@@ -1,5 +1,8 @@
 """Shared test fixtures."""
 
+import os
+from urllib.parse import urlsplit, urlunsplit
+
 import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
@@ -48,3 +51,15 @@ def readonly_url(employees, test_database_url):
     create_schema(employees, dimensions=3)  # the policy table, which that login must not read
     create_readonly_role(employees, "secret-for-test", TEST_ROLE)
     return make_conninfo(test_database_url, user=TEST_ROLE, password="secret-for-test")
+
+
+@pytest.fixture
+def server_env(readonly_url):
+    """Environment for an MCP server process that uses the test database and test login."""
+    parts = urlsplit(Settings().database_url)
+    return {
+        **os.environ,
+        "DATABASE_URL": urlunsplit(parts._replace(path="/helpdesk_test")),
+        "READONLY_ROLE": TEST_ROLE,
+        "READONLY_PASSWORD": "secret-for-test",
+    }
