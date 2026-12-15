@@ -12,6 +12,7 @@ from app.employees.setup import (
     create_readonly_role,
     create_tables,
     load_sample_data,
+    lock_down_database,
 )
 from app.rag.store import create_schema
 
@@ -55,6 +56,7 @@ def readonly_url(employees, test_database_url):
     """Connection string for the read-only login on the test database."""
     create_schema(employees, dimensions=3)  # the policy table, which that login must not read
     create_readonly_role(employees, "secret-for-test", TEST_ROLE)
+    lock_down_database(employees, [TEST_ROLE])
     return make_conninfo(test_database_url, user=TEST_ROLE, password="secret-for-test")
 
 
@@ -69,4 +71,5 @@ def app_url(employees, test_database_url):
     """Connection string for the chat's own login on the test database."""
     create_schema(employees, dimensions=3)
     create_app_role(employees, "app-secret-for-test", TEST_APP_ROLE)
+    lock_down_database(employees, [TEST_APP_ROLE])
     return make_conninfo(test_database_url, user=TEST_APP_ROLE, password="app-secret-for-test")

@@ -74,6 +74,10 @@ def create_app_role(conn: psycopg.Connection, password: str, role_name: str = AP
     conn.execute(sql.SQL("GRANT SELECT (id, role) ON employees TO {role}").format(role=role))
 
 
+def lock_down_database(conn: psycopg.Connection, role_names: list[str]) -> None:
+    pass
+
+
 def main() -> None:
     settings = Settings()
     with psycopg.connect(settings.database_url, autocommit=True) as conn:
