@@ -1,6 +1,7 @@
 """Settings, read from environment variables or the .env file."""
 
 from typing import Literal
+from urllib.parse import quote, urlsplit, urlunsplit
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,4 +26,7 @@ class Settings(BaseSettings):
 
     @property
     def readonly_database_url(self) -> str:
-        return ""
+        parts = urlsplit(self.database_url)
+        login = f"helpdesk_readonly:{quote(self.readonly_password, safe='')}"
+        host = parts.hostname + (f":{parts.port}" if parts.port else "")
+        return urlunsplit(parts._replace(netloc=f"{login}@{host}"))
