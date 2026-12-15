@@ -12,3 +12,6 @@
 - Vector search always returns something: "Can I bring my dog to the office?" got
   office-day and VPN sections. The agent must judge whether the results really
   answer the question, and say it doesn't know when they don't.
+- `localhost` made every database connection take 2 s on Windows: it tries IPv6
+  first, but Docker listens on IPv4 only. `127.0.0.1` takes 0.01 s. The test suite
+  went from 55 s to a few seconds.

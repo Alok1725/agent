@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     # The default matches docker-compose.yml.
-    database_url: str = "postgresql://helpdesk:helpdesk@localhost:5433/helpdesk"
+    database_url: str = "postgresql://helpdesk:helpdesk@127.0.0.1:5433/helpdesk"
 
     @property
     def api_key(self) -> SecretStr | None:
