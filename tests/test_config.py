@@ -28,3 +28,11 @@ def test_the_chat_connects_with_its_own_login():
     )
 
     assert settings.app_database_url == "postgresql://the_app:ap@db.example:5433/helpdesk"
+
+
+def test_the_classifier_and_the_agent_use_separate_models_by_default():
+    # On Groq's free tier each model has its own daily request quota.
+    settings = Settings(_env_file=None)
+
+    assert settings.model_name == "openai/gpt-oss-120b"
+    assert settings.classifier_model_name == "openai/gpt-oss-20b"
