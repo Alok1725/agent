@@ -12,6 +12,8 @@ from app.agent import build_agent
 from app.config import Settings
 from app.employees.client import open_employee_tools
 from app.employees.login import LoginError, login
+from app.guardrails.check import make_input_check
+from app.guardrails.classifier import make_classifier
 from app.rag.embeddings import Embedder
 from app.rag.store import hybrid_search
 from app.rag.tool import make_search_tool
@@ -34,6 +36,14 @@ async def chat() -> None:
         model_provider=settings.model_provider,
         api_key=settings.api_key.get_secret_value(),
     )
+    # The classifier is a second, separate use of the model, with no randomness.
+    classifier_model = init_chat_model(
+        settings.model_name,
+        model_provider=settings.model_provider,
+        api_key=settings.api_key.get_secret_value(),
+        temperature=0,
+    )
+    input_check = make_input_check(make_classifier(classifier_model))
     embedder = Embedder()
 
     # A pool keeps a few database connections open and lends them out, which is
@@ -58,7 +68,9 @@ async def chat() -> None:
         async with open_employee_tools(who, settings.readonly_database_url) as employee_tools:
             tools = [make_search_tool(search), *employee_tools]
             # Memory lives in RAM for now; Postgres replaces it later.
-            agent = build_agent(model, InMemorySaver(), tools=tools, user=who)
+            agent = build_agent(
+                model, InMemorySaver(), tools=tools, user=who, input_check=input_check
+            )
             # The thread id tells LangGraph which conversation's history to load.
             config = {"configurable": {"thread_id": str(uuid.uuid4())}}
 

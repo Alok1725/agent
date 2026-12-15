@@ -68,7 +68,7 @@ def build_agent(
 
     def input_guard(state: MessagesState):
         latest = state["messages"][-1]
-        if check_input(latest.text).allowed:
+        if input_check(latest.text).allowed:
             return {}
         # Same id: replaces the blocked message in the history instead of adding one.
         return {"messages": [HumanMessage(REMOVED_MESSAGE, id=latest.id), AIMessage(BLOCKED_REPLY)]}
