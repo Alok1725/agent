@@ -45,3 +45,9 @@ def search(conn: psycopg.Connection, query_vector: list[float], limit: int = 4) 
         (str(query_vector), limit),
     ).fetchall()
     return [Chunk(*row) for row in rows]
+
+
+def hybrid_search(
+    conn: psycopg.Connection, question: str, query_vector: list[float], limit: int = 4
+) -> list[Chunk]:
+    return search(conn, query_vector, limit)
