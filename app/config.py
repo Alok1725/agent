@@ -28,6 +28,6 @@ class Settings(BaseSettings):
     @property
     def readonly_database_url(self) -> str:
         parts = urlsplit(self.database_url)
-        login = f"helpdesk_readonly:{quote(self.readonly_password, safe='')}"
+        login = f"{quote(self.readonly_role, safe='')}:{quote(self.readonly_password, safe='')}"
         host = parts.hostname + (f":{parts.port}" if parts.port else "")
         return urlunsplit(parts._replace(netloc=f"{login}@{host}"))
