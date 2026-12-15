@@ -6,12 +6,12 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
-from pydantic import Field
 
 from app.agent import BLOCKED_REPLY, build_agent
 from app.employees.access import Identity
 from app.rag.chunking import Chunk
 from app.rag.tool import make_search_tool
+from tests.fakes import RecordingFakeModel, ToolCallingFakeModel
 
 
 def test_history_is_kept_per_conversation():
@@ -27,12 +27,6 @@ def test_history_is_kept_per_conversation():
     assert [m.text for m in same["messages"]] == ["hi", "one", "again", "two"]
     assert [m.text for m in fresh["messages"]] == ["hello", "three"]
 
-
-class ToolCallingFakeModel(GenericFakeChatModel):
-    """A scripted model that accepts tools, like a real chat model does."""
-
-    def bind_tools(self, tools, **kwargs):
-        return self
 
 
 def test_agent_searches_then_answers_from_the_results():
@@ -83,15 +77,6 @@ def test_async_only_tools_work_when_the_agent_runs_asynchronously():
     assert result["messages"][2].content == "Leave balance for E102: 15 days left"
     assert result["messages"][-1].text == "You have 15 days left."
 
-
-class RecordingFakeModel(ToolCallingFakeModel):
-    """Also keeps every list of messages it was sent."""
-
-    seen: list = Field(default_factory=list)
-
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        self.seen.append(messages)
-        return super()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
 
 
 def test_the_model_is_told_who_is_logged_in():
