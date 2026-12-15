@@ -38,7 +38,7 @@ async def chat() -> None:
     )
     # The classifier is a second, separate use of the model, with no randomness.
     classifier_model = init_chat_model(
-        settings.model_name,
+        settings.classifier_model_name,
         model_provider=settings.model_provider,
         api_key=settings.api_key.get_secret_value(),
         temperature=0,

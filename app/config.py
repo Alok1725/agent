@@ -11,7 +11,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     model_provider: Literal["groq", "openai"] = "groq"
-    model_name: str = "openai/gpt-oss-20b"
+    # Separate models: on Groq's free tier each has its own 100-requests-a-day quota.
+    model_name: str = "openai/gpt-oss-120b"
+    classifier_model_name: str = "openai/gpt-oss-20b"
     # SecretStr hides the value if the settings are ever printed or logged.
     groq_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None

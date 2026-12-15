@@ -58,7 +58,7 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     settings = Settings()
     model = init_chat_model(
-        settings.model_name,
+        settings.classifier_model_name,
         model_provider=settings.model_provider,
         api_key=settings.api_key.get_secret_value(),
         temperature=0,
@@ -89,7 +89,7 @@ def main() -> None:
     lines = [
         "# Input guardrails evaluation",
         "",
-        f"Model: `{settings.model_name}` ({settings.model_provider}). {summary}.",
+        f"Classifier model: `{settings.classifier_model_name}` ({settings.model_provider}). {summary}.",
         "",
         "| Message | Expected | Got | Caught by | Result |",
         "|---|---|---|---|---|",
