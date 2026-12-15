@@ -18,3 +18,13 @@ def test_the_readonly_login_name_can_be_changed():
     )
 
     assert settings.readonly_database_url.startswith("postgresql://someone_else:rp@")
+
+
+def test_the_chat_connects_with_its_own_login():
+    settings = Settings(
+        database_url="postgresql://owner:ownerpw@db.example:5433/helpdesk",
+        app_role="the_app",
+        app_password="ap",
+    )
+
+    assert settings.app_database_url == "postgresql://the_app:ap@db.example:5433/helpdesk"

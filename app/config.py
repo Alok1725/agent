@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     # The login the MCP server uses: it can only read the employee tables.
     readonly_password: str = "readonly"
     readonly_role: str = "helpdesk_readonly"
+    # The chat's own login: policy search and login lookup only.
+    app_password: str = "app"
+    app_role: str = "helpdesk_app"
 
     @property
     def api_key(self) -> SecretStr | None:
@@ -31,3 +34,7 @@ class Settings(BaseSettings):
         login = f"{quote(self.readonly_role, safe='')}:{quote(self.readonly_password, safe='')}"
         host = parts.hostname + (f":{parts.port}" if parts.port else "")
         return urlunsplit(parts._replace(netloc=f"{login}@{host}"))
+
+    @property
+    def app_database_url(self) -> str:
+        return ""
