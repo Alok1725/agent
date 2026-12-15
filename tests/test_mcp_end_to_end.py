@@ -60,3 +60,12 @@ def test_the_server_refuses_to_start_without_a_login(readonly_url):
     assert run.returncode != 0
     assert "Refusing to start" in run.stderr
     assert run.stdout == ""  # stdout belongs to the protocol; nothing else may be written
+
+
+def test_extra_arguments_cannot_smuggle_in_an_identity(readonly_url):
+    env = server_env(readonly_url, EMPLOYEE_ID="E102", EMPLOYEE_ROLE="employee")
+
+    for sneaky in ({"role": "hr"}, {"employee_role": "hr"}, {"who": "E101"}, {"EMPLOYEE_ROLE": "hr"}):
+        text = ask(env, "get_employee_profile", {"employee_id": "E103", **sneaky})
+        assert "Anita" not in text, sneaky
+        assert "anita.rao" not in text, sneaky
