@@ -23,14 +23,8 @@ def load_sample_data(conn: psycopg.Connection) -> None:
     conn.execute((HERE / "seed.sql").read_text(encoding="utf-8"))
 
 
-def create_readonly_role(
-    conn: psycopg.Connection, password: str, role_name: str = READONLY_ROLE
-) -> None:
-    """A database login that can read the employee tables and nothing else.
-
-    The MCP server connects as this role, so even a bug or a trick in the server
-    cannot change or delete data.
-    """
+def create_login(conn: psycopg.Connection, role_name: str, password: str) -> None:
+    """A database login with no access yet, read-only by default."""
     role = sql.Identifier(role_name)
     # Role names and passwords can't be query parameters, so they are quoted safely.
     conn.execute(
@@ -50,8 +44,19 @@ def create_readonly_role(
         )
     )
     conn.execute(sql.SQL("ALTER ROLE {role} SET default_transaction_read_only = on").format(role=role))
+
+
+def create_readonly_role(
+    conn: psycopg.Connection, password: str, role_name: str = READONLY_ROLE
+) -> None:
+    """The MCP server's login: it can read the employee tables and nothing else."""
+    create_login(conn, role_name, password)
     for table in READONLY_TABLES:
-        conn.execute(sql.SQL("GRANT SELECT ON {table} TO {role}").format(table=sql.Identifier(table), role=role))
+        conn.execute(
+            sql.SQL("GRANT SELECT ON {table} TO {role}").format(
+                table=sql.Identifier(table), role=sql.Identifier(role_name)
+            )
+        )
 
 
 def main() -> None:
