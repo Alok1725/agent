@@ -27,3 +27,12 @@ def test_hr_sees_another_employees_leave_balance(employees):
     annual, _sick = get_leave_balance(employees, HR, "E103")
 
     assert annual == LeaveBalance("annual", entitled=24, used=14, remaining=10)
+
+
+def test_an_employee_cannot_read_a_colleagues_balance(employees):
+    with pytest.raises(AccessDenied):
+        get_leave_balance(employees, EMPLOYEE, "E103")
+
+
+def test_hr_gets_nothing_for_an_employee_that_does_not_exist(employees):
+    assert get_leave_balance(employees, HR, "E999") == []
