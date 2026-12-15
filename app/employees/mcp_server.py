@@ -9,7 +9,7 @@ from collections.abc import Callable
 import psycopg
 from mcp.server.mcpserver import MCPServer
 
-from app.employees.access import Identity
+from app.employees.access import EMPLOYEE_ID, Identity
 from app.employees.tools import equipment_text, leave_balance_text, profile_text
 
 ID_HELP = (
@@ -46,4 +46,15 @@ class IdentityError(ValueError):
 
 
 def identity_from_env(env: dict[str, str]) -> Identity:
-    return Identity("", "employee")
+    """Read who is logged in from EMPLOYEE_ID and EMPLOYEE_ROLE.
+
+    Fails closed: anything missing or unexpected stops the server, and there is no
+    default role.
+    """
+    employee_id = env.get("EMPLOYEE_ID", "").strip().upper()
+    role = env.get("EMPLOYEE_ROLE")
+    if not EMPLOYEE_ID.fullmatch(employee_id):
+        raise IdentityError("EMPLOYEE_ID is missing or not an employee id such as E102")
+    if role not in ("employee", "hr"):
+        raise IdentityError("EMPLOYEE_ROLE must be exactly 'employee' or 'hr'")
+    return Identity(employee_id, role)
