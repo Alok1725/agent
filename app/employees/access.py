@@ -13,4 +13,4 @@ class Identity:
 
 
 def resolve_target(who: Identity, employee_id: str | None = None) -> str:
-    return ""
+    return who.employee_id
