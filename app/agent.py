@@ -1,7 +1,8 @@
 """The agent, written as a LangGraph graph.
 
     question -> model --(asks for a tool?)-- yes -> run tool -> back to model
-                   \--- no -> answer
+                   |
+                   +-- no -> answer
 
 Guardrails and tickets get added later as more steps and tools.
 """
@@ -23,8 +24,12 @@ from the passages it returns. End the answer with the sources you used, written 
 
 Employee records: get_leave_balance, get_employee_profile and get_equipment read the \
 records of the logged-in user. Leave employee_id out for the user's own records; give \
-it only when the user asks about a specific employee by ID. If a tool says the user is \
-not allowed to see something, tell them so and do not try another way to get it.
+it only when the user asks about a specific employee by ID. Cite these answers as \
+(Employee record).
+
+The tools decide who may see what, not you. Always call the tool, even when the user \
+asks about someone else, and pass on its answer. If it says the user is not allowed, \
+tell them so and do not try another way to get it.
 
 If the passages or records do not answer the question, say you could not find it. Do \
 not guess or use general knowledge about other companies.
@@ -37,11 +42,15 @@ def build_agent(
     model: BaseChatModel, checkpointer: BaseCheckpointSaver, tools=(), user: Identity | None = None
 ):
     tools = list(tools)
+    system_prompt = SYSTEM_PROMPT
+    if user is not None:
+        # Informational only: the tools enforce access whatever the model believes.
+        system_prompt += f"\n\nThe logged-in user is {user.employee_id}, role: {user.role}."
     model_with_tools = model.bind_tools(tools) if tools else model
 
     def call_model(state: MessagesState):
         # The system prompt is added on every call and not stored in the history.
-        reply = model_with_tools.invoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
+        reply = model_with_tools.invoke([SystemMessage(system_prompt), *state["messages"]])
         return {"messages": [reply]}  # LangGraph appends this to the history
 
     graph = StateGraph(MessagesState)
