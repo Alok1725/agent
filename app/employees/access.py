@@ -16,6 +16,10 @@ class AccessDenied(Exception):
     """The asker is not allowed to see that record."""
 
 
+class InvalidEmployeeId(ValueError):
+    """The text is not an employee id such as E102."""
+
+
 def resolve_target(who: Identity, employee_id: str | None = None) -> str:
     if employee_id is None or employee_id == who.employee_id:
         return who.employee_id
