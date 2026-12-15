@@ -1,6 +1,7 @@
 """Questions about employees. Every function checks access before it touches data."""
 
 from dataclasses import dataclass
+from datetime import date
 
 import psycopg
 
@@ -45,3 +46,17 @@ def get_profile(
         "SELECT id, name, email, department FROM employees WHERE id = %s", (target,)
     ).fetchone()
     return Profile(*row) if row else None
+
+
+@dataclass(frozen=True)
+class Asset:
+    asset_tag: str
+    kind: str
+    model: str
+    assigned_on: date
+
+
+def get_assets(
+    conn: psycopg.Connection, who: Identity, employee_id: str | None = None
+) -> list[Asset]:
+    return []
