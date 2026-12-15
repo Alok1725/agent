@@ -1,20 +1,27 @@
 """The agent, written as a LangGraph graph.
 
-    question -> model --(asks for a tool?)-- yes -> run tool -> back to model
-                   |
-                   +-- no -> answer
+    question -> input_guard --blocked--> refusal (the model never sees it)
+                     |
+                  allowed
+                     v
+                   model --(asks for a tool?)-- yes -> run tool -> back to model
+                     |
+                     +-- no -> answer
 
 Guardrails and tickets get added later as more steps and tools.
 """
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from langgraph.graph import START, MessagesState, StateGraph
+from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from app.employees.access import Identity
+from app.guardrails.rules import check_input
 
+# Kept in the history instead of a blocked message, so later turns don't resend it.
+REMOVED_MESSAGE = "[message removed by the guardrails]"
 BLOCKED_REPLY = (
     "I can't help with that. I can answer questions about HR and IT policies "
     "and your own employee records."
@@ -53,14 +60,27 @@ def build_agent(
         system_prompt += f"\n\nThe logged-in user is {user.employee_id}, role: {user.role}."
     model_with_tools = model.bind_tools(tools) if tools else model
 
+    def input_guard(state: MessagesState):
+        latest = state["messages"][-1]
+        if check_input(latest.text).allowed:
+            return {}
+        # Same id: replaces the blocked message in the history instead of adding one.
+        return {"messages": [HumanMessage(REMOVED_MESSAGE, id=latest.id), AIMessage(BLOCKED_REPLY)]}
+
+    def after_guard(state: MessagesState) -> str:
+        # Blocked: the guard already replied, so stop. Allowed: on to the model.
+        return "model" if isinstance(state["messages"][-1], HumanMessage) else END
+
     def call_model(state: MessagesState):
         # The system prompt is added on every call and not stored in the history.
         reply = model_with_tools.invoke([SystemMessage(system_prompt), *state["messages"]])
         return {"messages": [reply]}  # LangGraph appends this to the history
 
     graph = StateGraph(MessagesState)
+    graph.add_node("input_guard", input_guard)
     graph.add_node("model", call_model)
-    graph.add_edge(START, "model")
+    graph.add_edge(START, "input_guard")
+    graph.add_conditional_edges("input_guard", after_guard, ["model", END])
     if tools:
         graph.add_node("tools", ToolNode(tools))
         # Goes to "tools" if the model asked for one, otherwise ends.
