@@ -73,3 +73,17 @@
   Lesson: the model must not be the security check, and must not block real access.
 - A warning I dismissed as a one-off on 15 Dec was a real bug: a backslash in a
   docstring diagram (`\-` escape). It only appeared when Python recompiled the file.
+
+## 16 Dec: security review of the access path (Opus)
+- Held: 10 malformed-argument attacks (wrong types, Cyrillic look-alike, fullwidth
+  digits, NUL, wildcard, 1 MB string), unknown tool, smuggled role, impersonation by chat.
+- Found: the read-only boundary is only a convention. The MCP server process inherits the
+  whole environment and reads `.env`, so it can see the owner login (a Postgres
+  superuser) and the LLM API key. A bug in the server would not be contained.
+- Found: the chat itself connects as that superuser. No free-form SQL exists, so not
+  exploitable today, but the blast radius is the whole database.
+- Found (low): the read-only login can still create temp tables (after switching
+  read-only off), connect to every database and list catalog names.
+- By design, state it: the simulated login is not authentication. Typing E101 makes you HR.
+- For the API step: conversation threads must be tied to the logged-in user, or one user
+  could load another's (HR's) history.
