@@ -24,7 +24,7 @@ def test_no_tool_lets_the_model_say_who_is_asking(readonly_url):
 
     # The only input is the employee being asked about. There is no "user" or "role".
     assert len(tools) == 3  # an empty list would make the check below pass trivially
-    assert all(set(tool.inputSchema["properties"]) == {"employee_id"} for tool in tools)
+    assert all(set(tool.input_schema["properties"]) == {"employee_id"} for tool in tools)
 
 
 def test_tools_act_for_the_logged_in_user(readonly_url):
