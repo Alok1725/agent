@@ -12,5 +12,11 @@ class Identity:
     role: Literal["employee", "hr"]
 
 
+class AccessDenied(Exception):
+    """The asker is not allowed to see that record."""
+
+
 def resolve_target(who: Identity, employee_id: str | None = None) -> str:
-    return who.employee_id
+    if employee_id is None or employee_id == who.employee_id:
+        return who.employee_id
+    raise AccessDenied(f"{who.employee_id} may not see {employee_id}")
