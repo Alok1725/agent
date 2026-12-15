@@ -55,3 +55,18 @@ def test_extra_arguments_cannot_smuggle_in_an_identity(server_env):
         text = ask(env, "get_employee_profile", {"employee_id": "E103", **sneaky})
         assert "Anita" not in text, sneaky
         assert "anita.rao" not in text, sneaky
+
+
+def test_the_server_never_falls_back_to_the_env_file(server_env):
+    # The working folder holds a .env with the owner login. Without an explicit
+    # read-only connection the server must refuse, not read that file.
+    env = {k: v for k, v in server_env.items() if k not in ("READONLY_DATABASE_URL", "DATABASE_URL")}
+    env |= {"EMPLOYEE_ID": "E102", "EMPLOYEE_ROLE": "employee"}
+
+    run = subprocess.run(
+        [sys.executable, "-m", "app.employees.mcp_server"], env=env, cwd=ROOT,
+        capture_output=True, text=True, timeout=30, input="",
+    )
+
+    assert run.returncode != 0
+    assert "READONLY_DATABASE_URL" in run.stderr
