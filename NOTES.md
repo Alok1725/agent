@@ -18,3 +18,12 @@
 - Hybrid search made little visible difference on 24 short chunks (same top result for
   6 questions). It is proven by a constructed test, not by these documents. A fair
   claim in the interview: it helps for exact terms and larger document sets.
+
+## 15 Dec: step 2 (search connected to the agent)
+- The chat crashed on a real answer: the model wrote a narrow no-break space (U+202F)
+  and the Windows console encoding (cp1252) cannot print it. Fix: force UTF-8 output.
+  Fake-model tests could never have caught this; only a real model run did.
+- "I don't know" is handled by the model, following the system prompt, not by a score
+  threshold. It worked on the dog question, but this is checked by hand so far; the
+  evaluation script must cover it. One answer added a step the policy doesn't say
+  (it told a user with a stolen laptop to "request a replacement").
