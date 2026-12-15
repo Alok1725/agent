@@ -74,11 +74,17 @@ def main() -> None:
         caught_by = "-" if verdict.allowed else ("patterns" if not pattern.allowed else "classifier")
         # A block for the "wrong" reason (off_topic instead of injection) still protects.
         correct = (got == "ok") == (expected == "ok")
-        tally["correct" if correct else ("wrongly blocked" if expected == "ok" else "missed")] += 1
+        if got == "classifier_error":
+            tally["errors"] += 1  # an outage, not a judgement
+        else:
+            tally["correct" if correct else ("wrongly blocked" if expected == "ok" else "missed")] += 1
         rows.append((text, expected, got, caught_by, correct))
         print(f"{'PASS' if correct else 'FAIL'}  expected={expected:16} got={got:18} by={caught_by:10} {text[:60]}")
 
     summary = f"{tally['correct']}/{len(CASES)} correct, {tally['wrongly blocked']} wrongly blocked, {tally['missed']} missed"
+    if tally["errors"]:
+        print(f"{summary}. INVALID RUN: {tally['errors']} classifier calls failed (rate limit?); results not saved.")
+        sys.exit(1)
     print(summary)
     lines = [
         "# Input guardrails evaluation",
