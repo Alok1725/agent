@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import psycopg
 
-from app.employees.access import Identity
+from app.employees.access import Identity, resolve_target
 
 
 @dataclass(frozen=True)
@@ -18,4 +18,12 @@ class LeaveBalance:
 def get_leave_balance(
     conn: psycopg.Connection, who: Identity, employee_id: str | None = None
 ) -> list[LeaveBalance]:
-    return []
+    target = resolve_target(who, employee_id)  # raises if not allowed, before any query
+    rows = conn.execute(
+        """
+        SELECT leave_type, entitled, used, entitled - used
+        FROM leave_balances WHERE employee_id = %s ORDER BY leave_type
+        """,
+        (target,),
+    ).fetchall()
+    return [LeaveBalance(*row) for row in rows]
