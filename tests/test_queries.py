@@ -11,18 +11,9 @@ from app.employees.queries import (
     get_leave_balance,
     get_profile,
 )
-from app.employees.setup import create_tables, load_sample_data
 
 EMPLOYEE = Identity("E102", "employee")
 HR = Identity("E101", "hr")
-
-
-@pytest.fixture
-def employees(db):
-    """The test database with the sample employees loaded."""
-    create_tables(db)
-    load_sample_data(db)
-    return db
 
 
 def test_an_employee_sees_their_own_leave_balance(employees):

@@ -1,21 +1,9 @@
 import psycopg
 import pytest
 from psycopg import errors
-from psycopg.conninfo import make_conninfo
 
-from app.employees.setup import create_readonly_role, create_tables, load_sample_data
-from app.rag.store import create_schema
 
 DENIED = (errors.InsufficientPrivilege, errors.ReadOnlySqlTransaction)
-
-
-@pytest.fixture
-def readonly_url(db, test_database_url):
-    create_tables(db)
-    load_sample_data(db)
-    create_schema(db, dimensions=3)  # the policy table, which this login must not read
-    create_readonly_role(db, "secret-for-test")
-    return make_conninfo(test_database_url, user="helpdesk_readonly", password="secret-for-test")
 
 
 def test_the_readonly_login_can_read_employee_data(readonly_url):

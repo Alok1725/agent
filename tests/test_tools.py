@@ -1,18 +1,10 @@
 import pytest
 
 from app.employees.access import Identity
-from app.employees.setup import create_tables, load_sample_data
 from app.employees.tools import equipment_text, leave_balance_text, profile_text
 
 EMPLOYEE = Identity("E102", "employee")
 HR = Identity("E101", "hr")
-
-
-@pytest.fixture
-def employees(db):
-    create_tables(db)
-    load_sample_data(db)
-    return db
 
 
 def test_leave_balance_is_written_for_the_model_to_read(employees):

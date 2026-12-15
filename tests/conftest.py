@@ -5,6 +5,8 @@ import pytest
 from psycopg.conninfo import make_conninfo
 
 from app.config import Settings
+from app.employees.setup import create_readonly_role, create_tables, load_sample_data
+from app.rag.store import create_schema
 
 
 @pytest.fixture(scope="session")
@@ -26,3 +28,19 @@ def db(test_database_url):
     with psycopg.connect(test_database_url, autocommit=True) as conn:
         conn.execute("DROP TABLE IF EXISTS policy_chunks, assets, leave_balances, employees")
         yield conn
+
+
+@pytest.fixture
+def employees(db):
+    """The test database with the sample employees loaded."""
+    create_tables(db)
+    load_sample_data(db)
+    return db
+
+
+@pytest.fixture
+def readonly_url(employees, test_database_url):
+    """Connection string for the read-only login on the test database."""
+    create_schema(employees, dimensions=3)  # the policy table, which that login must not read
+    create_readonly_role(employees, "secret-for-test")
+    return make_conninfo(test_database_url, user="helpdesk_readonly", password="secret-for-test")
