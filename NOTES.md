@@ -40,3 +40,24 @@
   one SET command, and permissions, which they can't. The test tries both.
 - To improve: the app itself still connects to Postgres as the owner login, not a
   least-privilege one.
+
+## 15 Dec: step 3 (MCP server)
+- MCP library 2.x renamed `FastMCP` to `MCPServer`; tutorials still show the old name.
+  Checked the installed package before writing code.
+- A test passed for the wrong reason: "every tool has only an employee_id input" is true
+  of zero tools. Fix: also assert there are exactly three.
+- My commit check `pytest | grep && git commit` looked at grep's exit code, so it
+  committed with a failing test once. Now `set -o pipefail`.
+- Hardest bug so far: running the tests broke the real MCP server. Postgres roles belong
+  to the whole server, not one database, and the tests reset the real read-only login's
+  password. Found only because I ran the real server after the tests. Fixed with a
+  separate test login, and a regression test that compares the real login's password hash
+  before and after.
+- Design: the server reads who is logged in from its environment at start-up and fails
+  closed. The model's tool input is only `employee_id`; extra fields such as
+  `role: "hr"` are ignored. Refusals are plain sentences, identical whether or not the
+  employee exists, so ids cannot be probed.
+- To improve: stdio starts one server process per session, fine for a demo. A real
+  deployment would use the HTTP transport with a signed token carrying the identity.
+  Tool output contains names and emails, which PII redaction (day 20) will have to handle
+  without hiding an employee's own data from them.
