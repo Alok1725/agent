@@ -1,4 +1,4 @@
-"""Create the employee tables, sample data and the read-only login:
+"""Create the tables, sample data and the database logins (run as the owner):
 python -m app.employees.setup
 """
 
@@ -8,6 +8,8 @@ import psycopg
 from psycopg import sql
 
 from app.config import Settings
+from app.rag.embeddings import EMBEDDING_DIMENSIONS
+from app.rag.store import create_schema
 
 HERE = Path(__file__).parent
 READONLY_ROLE = "helpdesk_readonly"
@@ -61,16 +63,26 @@ def create_readonly_role(
 
 
 def create_app_role(conn: psycopg.Connection, password: str, role_name: str = APP_ROLE) -> None:
+    """The chat's login: search the policies and look up a role at login, nothing else.
+
+    Names, emails, leave and equipment are only reachable through the MCP server.
+    """
     create_login(conn, role_name, password)
+    role = sql.Identifier(role_name)
+    conn.execute(sql.SQL("GRANT SELECT ON policy_chunks TO {role}").format(role=role))
+    # Column-level grant: the id and role columns only.
+    conn.execute(sql.SQL("GRANT SELECT (id, role) ON employees TO {role}").format(role=role))
 
 
 def main() -> None:
     settings = Settings()
     with psycopg.connect(settings.database_url, autocommit=True) as conn:
         create_tables(conn)
+        create_schema(conn, dimensions=EMBEDDING_DIMENSIONS)  # the policy table
         load_sample_data(conn)
         create_readonly_role(conn, settings.readonly_password, settings.readonly_role)
-    print("Employee tables, sample data and read-only login are ready.")
+        create_app_role(conn, settings.app_password, settings.app_role)
+    print("Tables, sample data and the read-only and app logins are ready.")
 
 
 if __name__ == "__main__":

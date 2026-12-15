@@ -8,6 +8,7 @@ from fastembed import TextEmbedding
 from app.rag.chunking import Chunk
 
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
+EMBEDDING_DIMENSIONS = 384  # length of this model's vectors
 # Outside the project, so the model files are not synced or committed.
 CACHE_DIR = Path.home() / ".cache" / "fastembed"
 
