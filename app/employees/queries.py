@@ -59,4 +59,10 @@ class Asset:
 def get_assets(
     conn: psycopg.Connection, who: Identity, employee_id: str | None = None
 ) -> list[Asset]:
-    return []
+    target = resolve_target(who, employee_id)
+    rows = conn.execute(
+        "SELECT asset_tag, kind, model, assigned_on FROM assets "
+        "WHERE employee_id = %s ORDER BY asset_tag",
+        (target,),
+    ).fetchall()
+    return [Asset(*row) for row in rows]
