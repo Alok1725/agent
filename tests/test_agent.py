@@ -6,8 +6,10 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
+from pydantic import Field
 
 from app.agent import build_agent
+from app.employees.access import Identity
 from app.rag.chunking import Chunk
 from app.rag.tool import make_search_tool
 
@@ -80,3 +82,23 @@ def test_async_only_tools_work_when_the_agent_runs_asynchronously():
 
     assert result["messages"][2].content == "Leave balance for E102: 15 days left"
     assert result["messages"][-1].text == "You have 15 days left."
+
+
+class RecordingFakeModel(ToolCallingFakeModel):
+    """Also keeps every list of messages it was sent."""
+
+    seen: list = Field(default_factory=list)
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.seen.append(messages)
+        return super()._generate(messages, stop=stop, run_manager=run_manager, **kwargs)
+
+
+def test_the_model_is_told_who_is_logged_in():
+    model = RecordingFakeModel(messages=iter([AIMessage("ok")]))
+    agent = build_agent(model, InMemorySaver(), user=Identity("E101", "hr"))
+
+    agent.invoke({"messages": [("user", "hi")]}, {"configurable": {"thread_id": "t"}})
+
+    system_prompt = model.seen[0][0].content
+    assert "The logged-in user is E101, role: hr." in system_prompt
