@@ -75,7 +75,21 @@ def create_app_role(conn: psycopg.Connection, password: str, role_name: str = AP
 
 
 def lock_down_database(conn: psycopg.Connection, role_names: list[str]) -> None:
-    pass
+    """Remove what every login gets by default, then let only the named logins connect.
+
+    By default any login may connect to every database and create temporary tables in it.
+    """
+    database = sql.Identifier(conn.info.dbname)
+    conn.execute(sql.SQL("REVOKE ALL ON DATABASE {db} FROM PUBLIC").format(db=database))
+    for role_name in role_names:
+        conn.execute(
+            sql.SQL("GRANT CONNECT ON DATABASE {db} TO {role}").format(
+                db=database, role=sql.Identifier(role_name)
+            )
+        )
+    # Postgres's own databases: only the owner needs them.
+    for other in ("postgres", "template1"):
+        conn.execute(sql.SQL("REVOKE CONNECT ON DATABASE {db} FROM PUBLIC").format(db=sql.Identifier(other)))
 
 
 def main() -> None:
@@ -86,6 +100,7 @@ def main() -> None:
         load_sample_data(conn)
         create_readonly_role(conn, settings.readonly_password, settings.readonly_role)
         create_app_role(conn, settings.app_password, settings.app_role)
+        lock_down_database(conn, [settings.readonly_role, settings.app_role])
     print("Tables, sample data and the read-only and app logins are ready.")
 
 
