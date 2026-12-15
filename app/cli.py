@@ -38,7 +38,8 @@ async def chat() -> None:
 
     # A pool keeps a few database connections open and lends them out, which is
     # much faster than reconnecting for every search.
-    with ConnectionPool(settings.database_url, min_size=1, max_size=4, open=True) as pool:
+    # The chat's own login: it can search policies and look up roles, nothing more.
+    with ConnectionPool(settings.app_database_url, min_size=1, max_size=4, open=True) as pool:
         while True:  # simulated login: the role is looked up, never typed
             try:
                 with pool.connection() as conn:

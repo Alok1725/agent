@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     # SecretStr hides the value if the settings are ever printed or logged.
     groq_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
-    # The default matches docker-compose.yml.
+    # The owner login, for setup and ingest only. The default matches docker-compose.yml.
     database_url: str = "postgresql://helpdesk:helpdesk@127.0.0.1:5433/helpdesk"
     # The login the MCP server uses: it can only read the employee tables.
     readonly_password: str = "readonly"
@@ -30,11 +30,15 @@ class Settings(BaseSettings):
 
     @property
     def readonly_database_url(self) -> str:
-        parts = urlsplit(self.database_url)
-        login = f"{quote(self.readonly_role, safe='')}:{quote(self.readonly_password, safe='')}"
-        host = parts.hostname + (f":{parts.port}" if parts.port else "")
-        return urlunsplit(parts._replace(netloc=f"{login}@{host}"))
+        return self._url_for(self.readonly_role, self.readonly_password)
 
     @property
     def app_database_url(self) -> str:
-        return ""
+        return self._url_for(self.app_role, self.app_password)
+
+    def _url_for(self, role: str, password: str) -> str:
+        """database_url with its login swapped for another one."""
+        parts = urlsplit(self.database_url)
+        login = f"{quote(role, safe='')}:{quote(password, safe='')}"
+        host = parts.hostname + (f":{parts.port}" if parts.port else "")
+        return urlunsplit(parts._replace(netloc=f"{login}@{host}"))

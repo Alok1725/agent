@@ -39,11 +39,14 @@ def password_hash(conn, role):
     return row[0] if row else None
 
 
-def test_tests_never_touch_the_real_readonly_login(employees, request):
-    """Roles belong to the whole Postgres server, so a test that reuses the real
+@pytest.mark.parametrize(
+    ("real_login", "fixture"), [("helpdesk_readonly", "readonly_url"), ("helpdesk_app", "app_url")]
+)
+def test_tests_never_touch_the_real_logins(employees, request, real_login, fixture):
+    """Roles belong to the whole Postgres server, so a test that reuses a real
     login's name silently changes its password for the real database too."""
-    before = password_hash(employees, "helpdesk_readonly")
+    before = password_hash(employees, real_login)
 
-    request.getfixturevalue("readonly_url")  # sets up the login the tests use
+    request.getfixturevalue(fixture)  # sets up the login the tests use
 
-    assert password_hash(employees, "helpdesk_readonly") == before
+    assert password_hash(employees, real_login) == before
