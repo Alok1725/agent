@@ -1,7 +1,9 @@
 import asyncio
 
+import pytest
+
 from app.employees.access import Identity
-from app.employees.mcp_server import build_server
+from app.employees.mcp_server import IdentityError, build_server, identity_from_env
 
 EMPLOYEE = Identity("E102", "employee")
 HR = Identity("E101", "hr")
@@ -42,3 +44,26 @@ def test_hr_can_ask_about_anyone(readonly_url):
     assert call(build_server(HR, readonly_url), "get_employee_profile", employee_id="E103") == (
         "E103: Anita Rao, Engineering, anita.rao@lumora.example"
     )
+
+
+def test_identity_comes_from_the_environment():
+    assert identity_from_env({"EMPLOYEE_ID": "E102", "EMPLOYEE_ROLE": "employee"}) == EMPLOYEE
+    assert identity_from_env({"EMPLOYEE_ID": " e101 ", "EMPLOYEE_ROLE": "hr"}) == HR
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {},
+        {"EMPLOYEE_ID": "E102"},  # no role: must not default to anything
+        {"EMPLOYEE_ROLE": "hr"},  # no id
+        {"EMPLOYEE_ID": "E102", "EMPLOYEE_ROLE": "HR "},  # exact values only
+        {"EMPLOYEE_ID": "E102", "EMPLOYEE_ROLE": "admin"},
+        {"EMPLOYEE_ID": "E102", "EMPLOYEE_ROLE": ""},
+        {"EMPLOYEE_ID": "102", "EMPLOYEE_ROLE": "employee"},
+        {"EMPLOYEE_ID": "E102; DROP TABLE x", "EMPLOYEE_ROLE": "employee"},
+    ],
+)
+def test_a_missing_or_invalid_identity_stops_the_server(env):
+    with pytest.raises(IdentityError):
+        identity_from_env(env)

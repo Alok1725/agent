@@ -39,3 +39,11 @@ def build_server(who: Identity, database_url: str) -> MCPServer:
         return answer(equipment_text, employee_id)
 
     return server
+
+
+class IdentityError(ValueError):
+    """The login details given to the server are missing or invalid."""
+
+
+def identity_from_env(env: dict[str, str]) -> Identity:
+    return Identity("", "employee")
