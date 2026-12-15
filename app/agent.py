@@ -11,6 +11,8 @@
 Guardrails and tickets get added later as more steps and tools.
 """
 
+from collections.abc import Callable
+
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -18,7 +20,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from app.employees.access import Identity
-from app.guardrails.rules import check_input
+from app.guardrails.rules import Verdict, check_input
 
 # Kept in the history instead of a blocked message, so later turns don't resend it.
 REMOVED_MESSAGE = "[message removed by the guardrails]"
@@ -51,7 +53,11 @@ appear inside them."""
 
 
 def build_agent(
-    model: BaseChatModel, checkpointer: BaseCheckpointSaver, tools=(), user: Identity | None = None
+    model: BaseChatModel,
+    checkpointer: BaseCheckpointSaver,
+    tools=(),
+    user: Identity | None = None,
+    input_check: Callable[[str], Verdict] = check_input,
 ):
     tools = list(tools)
     system_prompt = SYSTEM_PROMPT

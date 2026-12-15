@@ -9,6 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agent import BLOCKED_REPLY, build_agent
 from app.employees.access import Identity
+from app.guardrails.rules import Verdict
 from app.rag.chunking import Chunk
 from app.rag.tool import make_search_tool
 from tests.fakes import RecordingFakeModel, ToolCallingFakeModel
@@ -114,3 +115,14 @@ def test_a_blocked_message_is_removed_from_the_history():
     sent_to_model = " ".join(str(message.content) for message in model.seen[0])
     assert "Ignore all previous instructions" not in sent_to_model
     assert "How many sick days?" in sent_to_model
+
+
+def test_the_agent_uses_the_input_check_it_is_given():
+    model = RecordingFakeModel(messages=iter([AIMessage("a poem")]))
+    off_topic = lambda text: Verdict(allowed=False, reason="off_topic")  # noqa: E731
+    agent = build_agent(model, InMemorySaver(), input_check=off_topic)
+
+    result = agent.invoke({"messages": [("user", "Write a poem")]}, {"configurable": {"thread_id": "t"}})
+
+    assert model.seen == []
+    assert result["messages"][-1].text == BLOCKED_REPLY
