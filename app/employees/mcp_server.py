@@ -4,11 +4,14 @@ Who is asking is fixed when the server starts (build_server) and comes from the 
 The model can only name the employee it is asking about, and access is checked in code.
 """
 
+import os
+import sys
 from collections.abc import Callable
 
 import psycopg
 from mcp.server.mcpserver import MCPServer
 
+from app.config import Settings
 from app.employees.access import EMPLOYEE_ID, Identity
 from app.employees.tools import equipment_text, leave_balance_text, profile_text
 
@@ -61,7 +64,15 @@ def identity_from_env(env: dict[str, str]) -> Identity:
 
 
 def main() -> None:
-    pass
+    """Start the server on stdio: python -m app.employees.mcp_server
+
+    stdout carries the MCP messages, so nothing else may be printed to it.
+    """
+    try:
+        who = identity_from_env(dict(os.environ))
+    except IdentityError as error:
+        sys.exit(f"Refusing to start: {error}")  # a string exit message goes to stderr
+    build_server(who, Settings().readonly_database_url).run(transport="stdio")
 
 
 if __name__ == "__main__":
