@@ -15,3 +15,6 @@
 - `localhost` made every database connection take 2 s on Windows: it tries IPv6
   first, but Docker listens on IPv4 only. `127.0.0.1` takes 0.01 s. The test suite
   went from 55 s to a few seconds.
+- Hybrid search made little visible difference on 24 short chunks (same top result for
+  6 questions). It is proven by a constructed test, not by these documents. A fair
+  claim in the interview: it helps for exact terms and larger document sets.
