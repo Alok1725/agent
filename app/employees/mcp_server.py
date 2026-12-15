@@ -58,3 +58,11 @@ def identity_from_env(env: dict[str, str]) -> Identity:
     if role not in ("employee", "hr"):
         raise IdentityError("EMPLOYEE_ROLE must be exactly 'employee' or 'hr'")
     return Identity(employee_id, role)
+
+
+def main() -> None:
+    pass
+
+
+if __name__ == "__main__":
+    main()
