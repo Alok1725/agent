@@ -22,3 +22,7 @@ class Settings(BaseSettings):
     @property
     def api_key(self) -> SecretStr | None:
         return self.groq_api_key if self.model_provider == "groq" else self.openai_api_key
+
+    @property
+    def readonly_database_url(self) -> str:
+        return ""
