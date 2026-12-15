@@ -19,6 +19,10 @@ from app.employees.access import Identity
 ROOT = Path(__file__).parents[2]
 
 
+def server_environment(who: Identity, readonly_database_url: str) -> dict[str, str]:
+    return {}
+
+
 @asynccontextmanager
 async def open_employee_tools(
     who: Identity, base_env: Mapping[str, str] | None = None

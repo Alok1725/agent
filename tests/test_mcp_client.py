@@ -1,7 +1,7 @@
 import asyncio
 
 from app.employees.access import Identity
-from app.employees.client import open_employee_tools
+from app.employees.client import open_employee_tools, server_environment
 
 EMPLOYEE = Identity("E102", "employee")
 HR = Identity("E101", "hr")
@@ -33,3 +33,18 @@ def test_the_logged_in_identity_wins_over_anything_already_in_the_environment(se
     assert use_tools(EMPLOYEE, planted, "get_employee_profile", {"employee_id": "E103"}) == (
         "You are not allowed to view that employee's records."
     )
+
+
+def test_the_server_process_gets_only_the_login_and_the_readonly_connection(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_secret")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://owner:ownerpw@x/helpdesk")
+
+    env = server_environment(EMPLOYEE, "postgresql://helpdesk_readonly:rp@x/helpdesk")
+
+    # The MCP library adds a fixed list of harmless variables such as PATH; nothing else
+    # from this process (API keys, the owner login) reaches the server.
+    assert env == {
+        "EMPLOYEE_ID": "E102",
+        "EMPLOYEE_ROLE": "employee",
+        "READONLY_DATABASE_URL": "postgresql://helpdesk_readonly:rp@x/helpdesk",
+    }
