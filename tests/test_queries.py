@@ -1,7 +1,7 @@
 import pytest
 
 from app.employees.access import AccessDenied, Identity
-from app.employees.queries import LeaveBalance, get_leave_balance
+from app.employees.queries import LeaveBalance, Profile, get_leave_balance, get_profile
 from app.employees.setup import create_tables, load_sample_data
 
 EMPLOYEE = Identity("E102", "employee")
@@ -36,3 +36,16 @@ def test_an_employee_cannot_read_a_colleagues_balance(employees):
 
 def test_hr_gets_nothing_for_an_employee_that_does_not_exist(employees):
     assert get_leave_balance(employees, HR, "E999") == []
+
+
+def test_an_employee_sees_their_own_profile(employees):
+    assert get_profile(employees, EMPLOYEE) == Profile(
+        "E102", "Rahul Verma", "rahul.verma@lumora.example", "Engineering"
+    )
+
+
+def test_profile_access_rules_match_leave_balance(employees):
+    assert get_profile(employees, HR, "E103").name == "Anita Rao"
+    assert get_profile(employees, HR, "E999") is None
+    with pytest.raises(AccessDenied):
+        get_profile(employees, EMPLOYEE, "E103")

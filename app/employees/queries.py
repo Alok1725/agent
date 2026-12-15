@@ -27,3 +27,17 @@ def get_leave_balance(
         (target,),
     ).fetchall()
     return [LeaveBalance(*row) for row in rows]
+
+
+@dataclass(frozen=True)
+class Profile:
+    employee_id: str
+    name: str
+    email: str
+    department: str
+
+
+def get_profile(
+    conn: psycopg.Connection, who: Identity, employee_id: str | None = None
+) -> Profile | None:
+    return None
