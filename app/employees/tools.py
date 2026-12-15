@@ -4,12 +4,39 @@ Refusals and mistakes are returned as plain sentences, not raised, so the model 
 pass them on to the user.
 """
 
+from collections.abc import Callable
+
 import psycopg
 
-from app.employees.access import Identity
+from app.employees.access import AccessDenied, Identity, InvalidEmployeeId, resolve_target
+from app.employees.queries import get_leave_balance
+
+REFUSAL = "You are not allowed to view that employee's records."
+INVALID_ID = "That is not a valid employee ID. IDs look like E102."
+
+
+def _guarded(who: Identity, employee_id: str | None, build: Callable[[str], str]) -> str:
+    """Check access first; `build` only runs for an allowed, well-formed target."""
+    try:
+        return build(resolve_target(who, employee_id))
+    except AccessDenied:
+        # The same sentence whether or not the employee exists, so nobody can probe ids.
+        return REFUSAL
+    except InvalidEmployeeId:
+        return INVALID_ID
 
 
 def leave_balance_text(
     conn: psycopg.Connection, who: Identity, employee_id: str | None = None
 ) -> str:
-    return ""
+    def build(target: str) -> str:
+        balances = get_leave_balance(conn, who, target)
+        if not balances:
+            return f"No record found for {target}."
+        lines = [
+            f"- {b.leave_type}: {b.remaining} of {b.entitled} days left ({b.used} used)"
+            for b in balances
+        ]
+        return f"Leave balance for {target}:\n" + "\n".join(lines)
+
+    return _guarded(who, employee_id, build)
