@@ -16,7 +16,7 @@ SYSTEM_PROMPT = (
 )
 
 
-def build_agent(model: BaseChatModel, checkpointer: BaseCheckpointSaver):
+def build_agent(model: BaseChatModel, checkpointer: BaseCheckpointSaver, tools=()):
     def call_model(state: MessagesState):
         # The system prompt is added on every call and not stored in the history.
         reply = model.invoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
