@@ -1,7 +1,10 @@
 """Uses a fake model, so it needs no API key and no network."""
 
+import asyncio
+
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
+from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.agent import build_agent
@@ -53,3 +56,27 @@ def test_agent_searches_then_answers_from_the_results():
     # The tool's result is in the history, so the model could read it before answering.
     assert result["messages"][2].content == "Source: Leave Policy > Sick leave\n12 days a year."
     assert result["messages"][-1].text == "12 days (Leave Policy > Sick leave)."
+
+
+def test_async_only_tools_work_when_the_agent_runs_asynchronously():
+    """MCP tools can only be awaited, so the chat runs the agent with ainvoke."""
+
+    async def get_leave_balance(employee_id: str | None = None) -> str:
+        return "Leave balance for E102: 15 days left"
+
+    tool = StructuredTool.from_function(
+        coroutine=get_leave_balance, name="get_leave_balance", description="Leave days."
+    )
+    ask = AIMessage("", tool_calls=[{"name": "get_leave_balance", "args": {}, "id": "call_1"}])
+    agent = build_agent(
+        ToolCallingFakeModel(messages=iter([ask, AIMessage("You have 15 days left.")])),
+        InMemorySaver(),
+        tools=[tool],
+    )
+
+    result = asyncio.run(
+        agent.ainvoke({"messages": [("user", "My leave?")]}, {"configurable": {"thread_id": "t"}})
+    )
+
+    assert result["messages"][2].content == "Leave balance for E102: 15 days left"
+    assert result["messages"][-1].text == "You have 15 days left."
