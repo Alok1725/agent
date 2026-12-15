@@ -24,5 +24,5 @@ def test_database_url():
 def db(test_database_url):
     """A connection to the test database with no tables."""
     with psycopg.connect(test_database_url, autocommit=True) as conn:
-        conn.execute("DROP TABLE IF EXISTS policy_chunks")
+        conn.execute("DROP TABLE IF EXISTS policy_chunks, assets, leave_balances, employees")
         yield conn

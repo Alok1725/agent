@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     # The default matches docker-compose.yml.
     database_url: str = "postgresql://helpdesk:helpdesk@127.0.0.1:5433/helpdesk"
+    # The login the MCP server uses: it can only read the employee tables.
+    readonly_password: str = "readonly"
 
     @property
     def api_key(self) -> SecretStr | None:
