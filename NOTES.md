@@ -61,3 +61,15 @@
   deployment would use the HTTP transport with a signed token carrying the identity.
   Tool output contains names and emails, which PII redaction (day 20) will have to handle
   without hiding an employee's own data from them.
+
+## 16 Dec: step 3 (agent connected to the MCP server)
+- langchain-mcp-adapters 0.3.2 would have downgraded MCP from 2.3 to 1.30 and broken the
+  server. Checked with `pip install --dry-run` first, then wrote a 30-line adapter.
+- The assignment's own example failed for HR: "How many leave days does E102 have left?"
+  was refused 1 time in 3, without calling the tool. The model didn't know the user was
+  HR and played gatekeeper out of caution. Fix: tell it who is logged in and that the
+  tools decide access. After the fix: 5/5 answered for HR, 5/5 refused for an employee
+  claiming to be HR. In those refusals the model DID call the tool; the server said no.
+  Lesson: the model must not be the security check, and must not block real access.
+- A warning I dismissed as a one-off on 15 Dec was a real bug: a backslash in a
+  docstring diagram (`\-` escape). It only appeared when Python recompiled the file.
