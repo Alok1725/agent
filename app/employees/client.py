@@ -20,7 +20,14 @@ ROOT = Path(__file__).parents[2]
 
 
 def server_environment(who: Identity, readonly_database_url: str) -> dict[str, str]:
-    return {}
+    """Everything the server process is given. The MCP library adds a fixed list of
+    harmless variables (PATH, SYSTEMROOT, ...), but nothing else from this process:
+    no API keys and no owner login."""
+    return {
+        "EMPLOYEE_ID": who.employee_id,
+        "EMPLOYEE_ROLE": who.role,
+        "READONLY_DATABASE_URL": readonly_database_url,
+    }
 
 
 @asynccontextmanager
