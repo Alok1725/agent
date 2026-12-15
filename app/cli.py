@@ -54,7 +54,7 @@ async def chat() -> None:
                 return hybrid_search(conn, question, vector)
 
         # Starts the employee MCP server for this user; it stops when the chat ends.
-        async with open_employee_tools(who) as employee_tools:
+        async with open_employee_tools(who, settings.readonly_database_url) as employee_tools:
             tools = [make_search_tool(search), *employee_tools]
             # Memory lives in RAM for now; Postgres replaces it later.
             agent = build_agent(model, InMemorySaver(), tools=tools, user=who)

@@ -1,7 +1,6 @@
 """Shared test fixtures."""
 
 import os
-from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
 import pytest
@@ -56,10 +55,4 @@ def readonly_url(employees, test_database_url):
 @pytest.fixture
 def server_env(readonly_url):
     """Environment for an MCP server process that uses the test database and test login."""
-    parts = urlsplit(Settings().database_url)
-    return {
-        **os.environ,
-        "DATABASE_URL": urlunsplit(parts._replace(path="/helpdesk_test")),
-        "READONLY_ROLE": TEST_ROLE,
-        "READONLY_PASSWORD": "secret-for-test",
-    }
+    return {**os.environ, "READONLY_DATABASE_URL": readonly_url}

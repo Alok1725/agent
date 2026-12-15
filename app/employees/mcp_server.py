@@ -11,7 +11,6 @@ from collections.abc import Callable
 import psycopg
 from mcp.server.mcpserver import MCPServer
 
-from app.config import Settings
 from app.employees.access import EMPLOYEE_ID, Identity
 from app.employees.tools import equipment_text, leave_balance_text, profile_text
 
@@ -72,7 +71,12 @@ def main() -> None:
         who = identity_from_env(dict(os.environ))
     except IdentityError as error:
         sys.exit(f"Refusing to start: {error}")  # a string exit message goes to stderr
-    build_server(who, Settings().readonly_database_url).run(transport="stdio")
+    # Only the read-only connection, given explicitly. The server never loads the app
+    # settings or .env, which hold the owner login and the API key.
+    database_url = os.environ.get("READONLY_DATABASE_URL")
+    if not database_url:
+        sys.exit("Refusing to start: READONLY_DATABASE_URL is not set")
+    build_server(who, database_url).run(transport="stdio")
 
 
 if __name__ == "__main__":
