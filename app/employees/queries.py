@@ -40,4 +40,8 @@ class Profile:
 def get_profile(
     conn: psycopg.Connection, who: Identity, employee_id: str | None = None
 ) -> Profile | None:
-    return None
+    target = resolve_target(who, employee_id)
+    row = conn.execute(
+        "SELECT id, name, email, department FROM employees WHERE id = %s", (target,)
+    ).fetchone()
+    return Profile(*row) if row else None
