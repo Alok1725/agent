@@ -40,3 +40,11 @@ def leave_balance_text(
         return f"Leave balance for {target}:\n" + "\n".join(lines)
 
     return _guarded(who, employee_id, build)
+
+
+def profile_text(conn: psycopg.Connection, who: Identity, employee_id: str | None = None) -> str:
+    return ""
+
+
+def equipment_text(conn: psycopg.Connection, who: Identity, employee_id: str | None = None) -> str:
+    return ""
