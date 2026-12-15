@@ -15,6 +15,11 @@ from langgraph.prebuilt import ToolNode, tools_condition
 
 from app.employees.access import Identity
 
+BLOCKED_REPLY = (
+    "I can't help with that. I can answer questions about HR and IT policies "
+    "and your own employee records."
+)
+
 SYSTEM_PROMPT = """\
 You are an HR and IT helpdesk assistant for company employees.
 
