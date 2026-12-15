@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://helpdesk:helpdesk@127.0.0.1:5433/helpdesk"
     # The login the MCP server uses: it can only read the employee tables.
     readonly_password: str = "readonly"
+    readonly_role: str = "helpdesk_readonly"
 
     @property
     def api_key(self) -> SecretStr | None:

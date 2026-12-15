@@ -8,3 +8,13 @@ def test_the_readonly_url_swaps_in_the_readonly_login():
     )
 
     assert settings.readonly_database_url == "postgresql://helpdesk_readonly:rp@db.example:5433/helpdesk"
+
+
+def test_the_readonly_login_name_can_be_changed():
+    settings = Settings(
+        database_url="postgresql://owner:ownerpw@db.example:5433/helpdesk",
+        readonly_role="someone_else",
+        readonly_password="rp",
+    )
+
+    assert settings.readonly_database_url.startswith("postgresql://someone_else:rp@")
