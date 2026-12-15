@@ -87,3 +87,17 @@
 - By design, state it: the simulated login is not authentication. Typing E101 makes you HR.
 - For the API step: conversation threads must be tied to the logged-in user, or one user
   could load another's (HR's) history.
+
+## 16 Dec: security fixes 1 to 3
+- The MCP server now gets only three variables (employee id, role, read-only connection)
+  plus the MCP library's fixed harmless list (PATH, SYSTEMROOT, ...). It no longer loads
+  the app settings, so it can't see the API key or the owner login, and it refuses to
+  start without an explicit read-only connection rather than falling back to `.env`.
+- The chat has its own login: SELECT on the policy table, and on two columns of
+  `employees` (id, role) for the login lookup. Column-level grants were new to me. Setup
+  and ingest keep the owner login.
+- Default Postgres privileges removed: no temp tables, no connecting to other databases.
+  This also stopped the real and test logins reaching each other's databases.
+- Still open, honestly: on one machine the server runs as the same OS user, so code
+  running inside it could still open the `.env` file. Real containment is a separate
+  container without that file, in the Docker step.
