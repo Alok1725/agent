@@ -19,4 +19,6 @@ class AccessDenied(Exception):
 def resolve_target(who: Identity, employee_id: str | None = None) -> str:
     if employee_id is None or employee_id == who.employee_id:
         return who.employee_id
+    if who.role == "hr":
+        return employee_id
     raise AccessDenied(f"{who.employee_id} may not see {employee_id}")
