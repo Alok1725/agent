@@ -9,17 +9,20 @@ from psycopg.conninfo import make_conninfo
 from app.config import Settings
 from app.employees.setup import (
     create_app_role,
+    create_memory_role,
     create_readonly_role,
     create_tables,
     load_sample_data,
     lock_down_database,
 )
+from app.memory import create_checkpoint_tables
 from app.rag.store import create_schema
 
 # Roles belong to the whole Postgres server, so tests use a login of their own and
 # never touch the real one.
 TEST_ROLE = "helpdesk_readonly_test"
 TEST_APP_ROLE = "helpdesk_app_test"
+TEST_MEMORY_ROLE = "helpdesk_memory_test"
 
 
 @pytest.fixture(scope="session")
@@ -39,7 +42,10 @@ def test_database_url():
 def db(test_database_url):
     """A connection to the test database with no tables."""
     with psycopg.connect(test_database_url, autocommit=True) as conn:
-        conn.execute("DROP TABLE IF EXISTS policy_chunks, assets, leave_balances, employees")
+        conn.execute(
+            "DROP TABLE IF EXISTS policy_chunks, assets, leave_balances, employees, "
+            "checkpoints, checkpoint_blobs, checkpoint_writes, checkpoint_migrations"
+        )
         yield conn
 
 
@@ -73,3 +79,13 @@ def app_url(employees, test_database_url):
     create_app_role(employees, "app-secret-for-test", TEST_APP_ROLE)
     lock_down_database(employees, [TEST_APP_ROLE])
     return make_conninfo(test_database_url, user=TEST_APP_ROLE, password="app-secret-for-test")
+
+
+@pytest.fixture
+def memory_url(employees, test_database_url):
+    """Connection string for the conversation memory's login on the test database."""
+    create_schema(employees, dimensions=3)  # the policy table, which that login must not read
+    create_checkpoint_tables(test_database_url)
+    create_memory_role(employees, "memory-secret-for-test", TEST_MEMORY_ROLE)
+    lock_down_database(employees, [TEST_MEMORY_ROLE])
+    return make_conninfo(test_database_url, user=TEST_MEMORY_ROLE, password="memory-secret-for-test")

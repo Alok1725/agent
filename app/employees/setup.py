@@ -15,6 +15,7 @@ HERE = Path(__file__).parent
 READONLY_ROLE = "helpdesk_readonly"
 READONLY_TABLES = ("employees", "leave_balances", "assets")
 APP_ROLE = "helpdesk_app"
+MEMORY_ROLE = "helpdesk_memory"
 
 
 def create_tables(conn: psycopg.Connection) -> None:
@@ -72,6 +73,11 @@ def create_app_role(conn: psycopg.Connection, password: str, role_name: str = AP
     conn.execute(sql.SQL("GRANT SELECT ON policy_chunks TO {role}").format(role=role))
     # Column-level grant: the id and role columns only.
     conn.execute(sql.SQL("GRANT SELECT (id, role) ON employees TO {role}").format(role=role))
+
+
+def create_memory_role(conn: psycopg.Connection, password: str, role_name: str = MEMORY_ROLE) -> None:
+    """The conversation memory's login."""
+    create_login(conn, role_name, password)
 
 
 def lock_down_database(conn: psycopg.Connection, role_names: list[str]) -> None:
