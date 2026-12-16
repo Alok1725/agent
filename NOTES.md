@@ -195,3 +195,19 @@
   terminal cannot record a microphone.
 - Could improve: the 3 speech requests run one after another; running them in parallel
   would cut the wait, within the 1,200 tokens/minute limit.
+
+## 16 Dec: web server (FastAPI) and push-to-talk page
+- No server-side sessions: login returns a token signed with itsdangerous. It names the
+  employee and a random conversation id; the role is looked up again on every request.
+  History is stored under "employee id / conversation id", so users never share one.
+- Caught before it shipped: .env.example has "SESSION_SECRET=" left empty, which reads
+  as an empty secret, not as unset, and would let anyone sign tokens. Empty now counts
+  as unset (a random secret, with a warning that logins end on restart).
+- Voice degrades instead of failing: if text-to-speech errors (quota), the text answer
+  still arrives. Uploads are read only up to the size limit plus one byte.
+- Page: model output is inserted with textContent, never innerHTML, so a poisoned
+  answer is shown, not run. Script in its own file, with a Content-Security-Policy.
+- Real run: text question 3.1 s, spoken question 7.7 s (transcribe, agent, speak).
+  Each request starts the user's MCP server again; fine for a demo, and the README
+  should say how it would scale (keep one per active user, or a shared server that
+  receives a signed identity).
