@@ -30,12 +30,12 @@ def test_the_chat_connects_with_its_own_login():
     assert settings.app_database_url == "postgresql://the_app:ap@db.example:5433/helpdesk"
 
 
-def test_the_agent_and_the_classifier_each_take_turns_between_two_providers():
-    # On free tiers each model has its own daily quota, so four models share the work.
+def test_by_default_only_a_groq_key_is_needed():
+    # A reviewer with one free key can run everything; Gemini can be added in .env.
     settings = Settings(_env_file=None)
 
-    assert settings.agent_models == "groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash"
-    assert settings.classifier_models == "groq:openai/gpt-oss-20b,google_genai:gemini-3.5-flash-lite"
+    assert settings.agent_models == "groq:openai/gpt-oss-120b"
+    assert settings.classifier_models == "groq:openai/gpt-oss-20b"
 
 
 def test_voice_uses_groq_whisper_and_orpheus_by_default():
@@ -54,6 +54,6 @@ def test_empty_variables_mean_use_the_default(monkeypatch):
 
     settings = Settings(_env_file=None)
 
-    assert settings.agent_models == "groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash"
+    assert settings.agent_models == "groq:openai/gpt-oss-120b"
     assert settings.session_secret is None
     assert settings.groq_api_key is None
