@@ -21,11 +21,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from app.api.request_log import RequestLog
 from app.api.sessions import InvalidSession, SessionSigner
 from app.employees.access import Identity
 from app.config import Settings
 from app.conversation import ask
 from app.employees.login import LoginError
+from app.logs import log_context, log_event, setup_logging
 from app.runtime import open_agent, open_runtime, voice_services
 from app.voice.speech import MAX_AUDIO_BYTES
 from app.voice.turn import voice_turn
@@ -91,6 +93,7 @@ def get_services(request: Request) -> Services:
 
 
 async def current_user(
+    request: Request,
     services: Annotated[Services, Depends(get_services)],
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(HTTPBearer(auto_error=False))],
 ) -> User:
@@ -102,18 +105,22 @@ async def current_user(
         who = await asyncio.to_thread(services.login, session.employee_id)
     except (InvalidSession, LoginError):
         raise HTTPException(401, "Please log in again.") from None
+    request.state.employee = who.employee_id  # for the request's log line
     return User(who, f"{who.employee_id}/{session.thread_id}")
 
 
-async def with_agent(services: Services, user: User, work):
-    """Run work(agent, config) with this user's agent; any outage becomes a 503."""
+async def with_agent(services: Services, user: User, work, channel: str):
+    """Run work(agent, config) with this user's agent; any outage becomes a 503.
+
+    Every line logged inside says who asked and how (chat or voice)."""
     config = {"configurable": {"thread_id": user.thread_id}}
-    try:
-        async with services.open_agent(user.who) as agent:
-            return await work(agent, config)
-    except Exception:
-        logger.exception("agent call failed for %s", user.who.employee_id)
-        raise HTTPException(503, UNAVAILABLE) from None
+    with log_context(employee=user.who.employee_id, channel=channel):
+        try:
+            async with services.open_agent(user.who) as agent:
+                return await work(agent, config)
+        except Exception as error:
+            log_event(logger, "agent_failed", logging.ERROR, exc_info=True, error=type(error).__name__)
+            raise HTTPException(503, UNAVAILABLE) from None
 
 
 def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
@@ -121,6 +128,7 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
     if services is not None:
         app.state.services = services
 
+    app.add_middleware(RequestLog)
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.get("/", include_in_schema=False)
@@ -136,7 +144,10 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
         try:
             who = await asyncio.to_thread(services.login, body.employee_id)
         except LoginError:
+            # Not what was typed: it may be someone's name or a password typed in the wrong box.
+            log_event(logger, "login_failed", logging.WARNING)
             raise HTTPException(401, LOGIN_FAILED) from None
+        log_event(logger, "login", employee=who.employee_id, role=who.role)
         return LoginReply(token=services.signer.issue(who.employee_id), employee_id=who.employee_id, role=who.role)
 
     @app.post("/api/chat")
@@ -148,7 +159,7 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
         async def turn(agent, config):
             return await ask(agent, config, body.message)
 
-        return ChatReply(answer=await with_agent(services, user, turn))
+        return ChatReply(answer=await with_agent(services, user, turn, channel="chat"))
 
     @app.post("/api/voice")
     async def voice(
@@ -162,8 +173,9 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
         def speak_or_skip(text: str) -> bytes:
             try:
                 return services.speak(text)
-            except Exception:
-                logger.warning("speech failed; sending the text answer only", exc_info=True)
+            except Exception as error:
+                # The text answer is still sent; only the audio is missing.
+                log_event(logger, "speech_failed", logging.WARNING, exc_info=True, error=type(error).__name__)
                 return b""
 
         async def turn(agent, config):
@@ -171,7 +183,7 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
             filename = audio.filename or "question.webm"
             return await voice_turn(agent, config, data, services.transcribe, speak_or_skip, filename)
 
-        reply = await with_agent(services, user, turn)
+        reply = await with_agent(services, user, turn, channel="voice")
         return VoiceReply(
             question=reply.question,
             answer=reply.answer,
@@ -183,6 +195,7 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
 
 def real_app() -> FastAPI:
     """The server with real models, database and voice, opened once at startup."""
+    setup_logging()  # JSON lines on stderr, read with: docker compose logs app
     settings = Settings()
 
     @asynccontextmanager
@@ -191,7 +204,8 @@ def real_app() -> FastAPI:
         # An empty SESSION_SECRET= counts as unset: an empty key would let anyone sign tokens.
         secret = settings.session_secret.get_secret_value() if settings.session_secret else ""
         if not secret:
-            logger.warning("SESSION_SECRET is not set: logins end when the server restarts")
+            log_event(logger, "session_secret_missing", logging.WARNING,
+                      effect="logins end when the server restarts")
             secret = secrets.token_urlsafe(32)
         async with open_runtime(settings) as runtime:
             app.state.services = Services(

@@ -1,12 +1,14 @@
 """Chat with the agent in the terminal: python -m app.cli"""
 
 import asyncio
+import logging
 import sys
 import uuid
 
 from app.config import Settings
 from app.conversation import ask as ask_agent
 from app.employees.login import LoginError
+from app.logs import setup_logging
 from app.runtime import open_agent, open_runtime
 
 
@@ -53,6 +55,7 @@ def main() -> None:
     # the guardrails would check garbage instead of what the user typed.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+    setup_logging(logging.WARNING)  # problems only, so they do not drown the chat
     asyncio.run(chat())
 
 

@@ -24,4 +24,4 @@ COPY --chown=helpdesk app ./app
 COPY --chown=helpdesk data ./data
 
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "app.api.main:real_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "uvicorn", "app.api.main:real_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

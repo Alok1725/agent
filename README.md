@@ -89,7 +89,7 @@ docker compose up -d db           # just the database, on 127.0.0.1:5433
 python -m app.employees.setup     # tables, sample data, database logins
 python -m app.rag.ingest          # embed and store the policy documents
 
-python -m uvicorn app.api.main:real_app --factory --port 8000   # web page and API
+python -m uvicorn app.api.main:real_app --factory --port 8000 --no-access-log   # web page and API
 python -m app.cli                                               # or chat in the terminal
 ```
 

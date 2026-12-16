@@ -34,7 +34,7 @@ class JsonFormatter(logging.Formatter):
             **getattr(record, "fields", {}),
         }
         if record.exc_info:
-            line["error"] = self.formatException(record.exc_info)
+            line["traceback"] = self.formatException(record.exc_info)
         return json.dumps(line, default=str, ensure_ascii=False)
 
 
@@ -47,8 +47,11 @@ def log_context(**fields):
         _context.reset(token)
 
 
-def log_event(logger: logging.Logger, event: str, level: int = logging.INFO, **fields) -> None:
-    logger.log(level, event, extra={"fields": fields})
+def log_event(
+    logger: logging.Logger, event: str, level: int = logging.INFO, exc_info: bool = False, **fields
+) -> None:
+    """exc_info=True adds the traceback of the error being handled."""
+    logger.log(level, event, exc_info=exc_info, extra={"fields": fields})
 
 
 def setup_logging(level: int = logging.INFO) -> None:
