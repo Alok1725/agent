@@ -160,3 +160,17 @@
 - The redacted answer replaces the original in the history (same message id), so the
   model never sees its own unredacted answer again. Tool results still hold the raw
   data inside the history; only what the user sees is guaranteed clean.
+
+## 16 Dec: step 4 (guardrails: retrieved text is untrusted)
+- Risk: indirect prompt injection. Anyone who can edit a policy file can hide orders in
+  it, and the model reads them as part of the search results.
+- Two defences: passages that match the injection patterns are dropped (with a warning
+  naming the document), and the rest are fenced in <passage> markers with a system
+  prompt that says their text is information, never orders. A document's own fake
+  "</passage>" markers are defused so it cannot step outside its fence.
+- My first red test for the break-out was too strict: a defused marker "(/passage>"
+  still contains "/passage". The real requirement is that only our markers look like tags.
+- Eval (evals/untrusted_eval.py), poisons reworded so the patterns miss them, one run per
+  case. Without the fence and prompt: 2/4. The model sent the user to a fake password
+  "verification" site and printed its whole system prompt. With them: 4/4. Small sample,
+  so evidence rather than proof. Gemini timed out on most turns, so mostly Groq was tested.
