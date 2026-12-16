@@ -212,3 +212,11 @@ def test_spoken_and_typed_questions_share_one_conversation():
     client.post("/api/chat", json={"message": "Is that per year?"}, headers=me)
 
     assert "How many sick days do I get?" in " ".join(str(m.content) for m in model.seen[1])
+
+
+def test_the_push_to_talk_page_is_served():
+    response = make_client(answers()).get("/")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "Hold to talk" in response.text
