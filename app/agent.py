@@ -6,9 +6,9 @@
                      v
                    model --(asks for a tool?)-- yes -> run tool -> back to model
                      |
-                     +-- no -> answer
+                     +-- no -> output_guard (hides personal details) -> answer
 
-Guardrails and tickets get added later as more steps and tools.
+Tickets get added later as another tool.
 """
 
 from collections.abc import Callable
@@ -20,6 +20,7 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from app.employees.access import Identity
+from app.guardrails.pii import redact
 from app.guardrails.rules import Verdict, check_input
 
 # Kept in the history instead of a blocked message, so later turns don't resend it.
@@ -82,14 +83,28 @@ def build_agent(
         reply = model_with_tools.invoke([SystemMessage(system_prompt), *state["messages"]])
         return {"messages": [reply]}  # LangGraph appends this to the history
 
+    def after_model(state: MessagesState) -> str:
+        # A tool request goes to the tools; a finished answer goes to the output guard.
+        return "tools" if tools and tools_condition(state) == "tools" else "output_guard"
+
+    def output_guard(state: MessagesState):
+        answer = state["messages"][-1]
+        safe = redact(answer.text)
+        if safe == answer.text:
+            return {}
+        # Same id: replaces the answer in the history, so the original is never kept.
+        return {"messages": [answer.model_copy(update={"content": safe})]}
+
     graph = StateGraph(MessagesState)
     graph.add_node("input_guard", input_guard)
     graph.add_node("model", call_model)
+    graph.add_node("output_guard", output_guard)
     graph.add_edge(START, "input_guard")
     graph.add_conditional_edges("input_guard", after_guard, ["model", END])
+    next_steps = ["tools", "output_guard"] if tools else ["output_guard"]
+    graph.add_conditional_edges("model", after_model, next_steps)
+    graph.add_edge("output_guard", END)
     if tools:
         graph.add_node("tools", ToolNode(tools))
-        # Goes to "tools" if the model asked for one, otherwise ends.
-        graph.add_conditional_edges("model", tools_condition)
         graph.add_edge("tools", "model")
     return graph.compile(checkpointer=checkpointer)
