@@ -15,6 +15,7 @@ from app.employees.client import open_employee_tools
 from app.employees.login import login
 from app.guardrails.check import make_input_check
 from app.guardrails.classifier import make_classifier
+from app.memory import ThreadedPostgresSaver, open_memory
 from app.models import ModelPool, build_pool
 from app.rag.embeddings import Embedder
 from app.rag.store import hybrid_search
@@ -32,6 +33,7 @@ class Runtime:
     embedder: Embedder
     pool: ConnectionPool
     tickets: TicketStore
+    memory: ThreadedPostgresSaver  # saved conversations, in Postgres
 
     def login(self, employee_id: str) -> Identity:
         """Simulated login: the role is looked up, never typed. Raises LoginError."""
@@ -62,18 +64,22 @@ async def open_runtime(settings: Settings) -> AsyncIterator[Runtime]:
     # A pool keeps a few database connections open and lends them out, which is much
     # faster than reconnecting for every search. This is the app's own login: it can
     # search policies and look up roles, nothing more.
-    with ConnectionPool(settings.app_database_url, min_size=1, max_size=4, open=True) as pool:
-        yield Runtime(settings, model, input_check, Embedder(), pool, TicketStore())
+    with (
+        ConnectionPool(settings.app_database_url, min_size=1, max_size=4, open=True) as pool,
+        open_memory(settings.memory_database_url) as memory,
+    ):
+        yield Runtime(settings, model, input_check, Embedder(), pool, TicketStore(), memory)
 
 
 @asynccontextmanager
-async def open_agent(runtime: Runtime, who: Identity, checkpointer):
+async def open_agent(runtime: Runtime, who: Identity, checkpointer=None):
     """An agent for one logged-in user. Starts that user's employee MCP server, which
-    stops when the block ends."""
+    stops when the block ends. Conversations are saved in Postgres unless another
+    checkpointer is given."""
     async with open_employee_tools(who, runtime.settings.readonly_database_url) as employee_tools:
         tools = [make_search_tool(runtime.search), *employee_tools, make_ticket_tool(who, runtime.tickets)]
         yield build_agent(
-            runtime.model, checkpointer, tools=tools, user=who, input_check=runtime.input_check
+            runtime.model, checkpointer or runtime.memory, tools=tools, user=who, input_check=runtime.input_check
         )
 
 

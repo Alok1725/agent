@@ -4,8 +4,6 @@ import asyncio
 import sys
 import uuid
 
-from langgraph.checkpoint.memory import InMemorySaver
-
 from app.config import Settings
 from app.conversation import ask as ask_agent
 from app.employees.login import LoginError
@@ -29,8 +27,8 @@ async def chat() -> None:
                 print(f"Login failed: {error}")
         print(f"Logged in as {who.employee_id} ({who.role}).")
 
-        # Memory lives in RAM for now; Postgres replaces it later.
-        async with open_agent(runtime, who, InMemorySaver()) as agent:
+        # Conversations are saved in Postgres; each run of the chat starts a new one.
+        async with open_agent(runtime, who) as agent:
             # The thread id tells LangGraph which conversation's history to load.
             config = {"configurable": {"thread_id": str(uuid.uuid4())}}
 

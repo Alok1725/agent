@@ -230,3 +230,21 @@
 - Limit: while a ticket waits for yes, a new question in that message only cancels the
   ticket; the user has to ask again. The reply is never sent to the model, so it cannot
   carry an injection past the input guard.
+
+## 16 Dec: step 6 (conversation memory in Postgres)
+- LangGraph's AsyncPostgresSaver needs psycopg's async mode, which refuses Windows'
+  default (Proactor) event loop. The MCP client needs that loop to start the employee
+  server as a subprocess, so switching loops would break MCP. Fix: the plain
+  PostgresSaver plus five async methods that run its sync ones in a worker thread
+  (app/memory.py). The database code is still LangGraph's own.
+- The chat's login is read-only by default and should stay so. Memory got its own
+  login, helpdesk_memory, which can read and write the three checkpoint tables and
+  nothing else (tests: cannot read employees or policies, create or drop tables).
+- Red-test slip: the "memory login can do nothing else" tests first passed only because
+  the placeholder login was read-only. Switched read-only off inside the test so only
+  real permissions can stop a statement, as the app-login tests do.
+- Real run: asked for a ticket, stopped the server completely, started it again, said
+  "yes" with the same token: the paused ticket was filed and the follow-up question was
+  answered from the saved conversation. Needs SESSION_SECRET set, or the token dies.
+- Open: the mock ticket store is still in memory, so after a restart ticket numbers start
+  again at TCK-1001 while old conversations still mention the earlier ones.

@@ -19,7 +19,6 @@ from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
-from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, Field
 
 from app.api.sessions import InvalidSession, SessionSigner
@@ -194,12 +193,11 @@ def real_app() -> FastAPI:
         if not secret:
             logger.warning("SESSION_SECRET is not set: logins end when the server restarts")
             secret = secrets.token_urlsafe(32)
-        # Conversations live in this process's memory for now; Postgres replaces it later.
-        checkpointer = InMemorySaver()
         async with open_runtime(settings) as runtime:
             app.state.services = Services(
                 login=runtime.login,
-                open_agent=lambda who: open_agent(runtime, who, checkpointer),
+                # Conversations are saved in Postgres, so they survive a restart.
+                open_agent=lambda who: open_agent(runtime, who),
                 transcribe=transcribe,
                 speak=speak,
                 signer=SessionSigner(secret),
