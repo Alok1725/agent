@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 from app.api.sessions import InvalidSession, SessionSigner
 from app.employees.access import Identity
 from app.config import Settings
+from app.conversation import ask
 from app.employees.login import LoginError
 from app.runtime import open_agent, open_runtime, voice_services
 from app.voice.speech import MAX_AUDIO_BYTES
@@ -145,11 +146,10 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
         user: Annotated[User, Depends(current_user)],
         services: Annotated[Services, Depends(get_services)],
     ) -> ChatReply:
-        async def ask(agent, config):
-            result = await agent.ainvoke({"messages": [("user", body.message)]}, config)
-            return result["messages"][-1].text
+        async def turn(agent, config):
+            return await ask(agent, config, body.message)
 
-        return ChatReply(answer=await with_agent(services, user, ask))
+        return ChatReply(answer=await with_agent(services, user, turn))
 
     @app.post("/api/voice")
     async def voice(

@@ -7,6 +7,7 @@ import uuid
 from langgraph.checkpoint.memory import InMemorySaver
 
 from app.config import Settings
+from app.conversation import ask as ask_agent
 from app.employees.login import LoginError
 from app.runtime import open_agent, open_runtime
 
@@ -41,11 +42,11 @@ async def chat() -> None:
                 if not question:
                     continue
                 try:
-                    result = await agent.ainvoke({"messages": [("user", question)]}, config)
+                    answer = await ask_agent(agent, config, question)
                 except Exception as error:  # keep the chat open if one call fails
                     print(f"Error: {error}")
                     continue
-                print(f"Agent: {result['messages'][-1].text}")
+                print(f"Agent: {answer}")
 
 
 def main() -> None:

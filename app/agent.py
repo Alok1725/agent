@@ -51,6 +51,10 @@ The tools decide who may see what, not you. Always call the tool, even when the 
 asks about someone else, and pass on its answer. If it says the user is not allowed, \
 tell them so and do not try another way to get it.
 
+Tickets: when the user asks for a ticket, or a policy says to raise one, call \
+create_ticket with a one-line summary. Do not ask the user first: the app shows them \
+the ticket and asks them to confirm. Report the ticket number from the result.
+
 If the passages or records do not answer the question, say you could not find it. Do \
 not guess or use general knowledge about other companies.
 

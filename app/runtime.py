@@ -19,6 +19,8 @@ from app.models import ModelPool, build_pool
 from app.rag.embeddings import Embedder
 from app.rag.store import hybrid_search
 from app.rag.tool import make_search_tool
+from app.tickets.store import TicketStore
+from app.tickets.tool import make_ticket_tool
 from app.voice.speech import Speaker, Transcriber
 
 
@@ -29,6 +31,7 @@ class Runtime:
     input_check: object
     embedder: Embedder
     pool: ConnectionPool
+    tickets: TicketStore
 
     def login(self, employee_id: str) -> Identity:
         """Simulated login: the role is looked up, never typed. Raises LoginError."""
@@ -60,7 +63,7 @@ async def open_runtime(settings: Settings) -> AsyncIterator[Runtime]:
     # faster than reconnecting for every search. This is the app's own login: it can
     # search policies and look up roles, nothing more.
     with ConnectionPool(settings.app_database_url, min_size=1, max_size=4, open=True) as pool:
-        yield Runtime(settings, model, input_check, Embedder(), pool)
+        yield Runtime(settings, model, input_check, Embedder(), pool, TicketStore())
 
 
 @asynccontextmanager
@@ -68,7 +71,7 @@ async def open_agent(runtime: Runtime, who: Identity, checkpointer):
     """An agent for one logged-in user. Starts that user's employee MCP server, which
     stops when the block ends."""
     async with open_employee_tools(who, runtime.settings.readonly_database_url) as employee_tools:
-        tools = [make_search_tool(runtime.search), *employee_tools]
+        tools = [make_search_tool(runtime.search), *employee_tools, make_ticket_tool(who, runtime.tickets)]
         yield build_agent(
             runtime.model, checkpointer, tools=tools, user=who, input_check=runtime.input_check
         )

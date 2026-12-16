@@ -7,6 +7,7 @@ input checks before the model, and the PII guard before anything is spoken.
 import asyncio
 from dataclasses import dataclass
 
+from app.conversation import ask
 from app.voice.speech import VoiceError
 
 
@@ -24,6 +25,6 @@ async def voice_turn(agent, config, audio, transcribe, speak, filename="question
     except VoiceError as problem:
         answer = str(problem)
         return VoiceReply("", answer, await asyncio.to_thread(speak, answer))
-    result = await agent.ainvoke({"messages": [("user", question)]}, config)
-    answer = result["messages"][-1].text
+    # A spoken "yes" can confirm a ticket, just like a typed one.
+    answer = await ask(agent, config, question)
     return VoiceReply(question, answer, await asyncio.to_thread(speak, answer))
