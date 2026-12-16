@@ -294,3 +294,12 @@
      existing image unless given --build. The README now says to keep --build.
 - After rebuilding: healthy with Groq only; policy, MCP and voice answers all worked on
   the brand-new database. Then removed that copy and its volume.
+
+## 16 Dec: GitHub Actions
+- CI runs the tests on a fresh Ubuntu machine with a pgvector service container, and
+  builds the Docker image. First run green: tests 76 s, Docker build 88 s.
+- Locally, database tests skip when Postgres is down. In CI that would turn a broken
+  setup into a quiet green, so with CI=true they fail instead.
+- Red-test slip: my first test of that rule was itself skipped, not failed: the skip
+  escaped the test body and pytest skipped the test. The test now catches the outcome
+  and checks its type.

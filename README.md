@@ -1,5 +1,7 @@
 # HR/IT Helpdesk Agent
 
+[![CI](https://github.com/Alok1725/agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Alok1725/agent/actions/workflows/ci.yml)
+
 An AI helpdesk for the employees of Lumora, a fictional company. It answers HR and IT
 policy questions with sources, looks up an employee's own records (leave, profile,
 equipment) through an MCP server, raises support tickets after asking first, and works
@@ -294,11 +296,15 @@ save nothing if a model call fails, instead of reporting an outage as a wrong an
 
 ```bash
 docker compose up -d db     # tests that touch the database use a separate helpdesk_test database
-python -m pytest            # 285 tests, about 20 seconds, no API key needed
+python -m pytest            # 287 tests, about 20 seconds, no API key needed
 ```
 
 - Built test-first (red, green, refactor); the commit history shows each failing test
   before the code that passes it.
+- **GitHub Actions** (`.github/workflows/ci.yml`) runs on every push: all tests on a
+  fresh Linux machine with a real Postgres, and a build of the Docker image. In CI a
+  missing database makes the database tests fail instead of skip, so a broken setup
+  cannot pass quietly.
 - A scripted fake model replaces the real one, so tests are fast, free and give the
   same result every run.
 - Tests that need Postgres use their own database and their own test logins, and are
@@ -402,5 +408,6 @@ app/
   voice/              Whisper and Orpheus wrappers, speakable text, voice turn
 data/policies/        the five policy documents
 evals/                real-model evaluations and their results
-tests/                285 tests (fake model; Postgres for the database tests)
+tests/                287 tests (fake model; Postgres for the database tests)
+.github/workflows/     CI: tests and Docker build on every push
 ```
