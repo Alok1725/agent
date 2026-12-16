@@ -145,3 +145,18 @@
   repeatable on Gemini turns.
 - Eval with the classifier pool: 31/31, which also verifies the prompt fix for injections
   that announce a fake rule.
+
+## 16 Dec: step 4 (guardrails, layer 3: PII redaction)
+- Decision: hide personal details everywhere, even from HR. Names stay visible (they say
+  whose record it is, and finding names needs a 400 MB language model).
+- Presidio's default setup downloads that model. Its NoOpNlpEngine loads none and still
+  runs the pattern checks (with phone validation and card, IBAN and Aadhaar checksums).
+- First probe leaked every email: Presidio's email check wants a real domain ending and
+  our sample data uses the reserved .example. Replaced it with our own email pattern.
+- It also masked the asset tag LUM-L-0103 and a date as Indian PAN numbers, with a
+  confidence of 0.01. Fix: ignore findings below 0.35 (a real phone number scores 0.4).
+- Left out on purpose: IP addresses (server addresses in IT policies are not personal)
+  and passports (without a language model the pattern scores too low to trust).
+- The redacted answer replaces the original in the history (same message id), so the
+  model never sees its own unredacted answer again. Tool results still hold the raw
+  data inside the history; only what the user sees is guaranteed clean.
