@@ -5,11 +5,14 @@ its rate limit rests for a while and the others carry on; any other error just m
 to the next model.
 """
 
+import logging
 import threading
 import time
 from collections.abc import Callable, Sequence
 
 from langchain.chat_models import init_chat_model
+
+logger = logging.getLogger(__name__)
 
 
 def is_rate_limit(error: Exception) -> bool:
@@ -39,9 +42,12 @@ class ModelPool:
         models: Sequence,
         rest_seconds: float = 600,
         clock: Callable[[], float] = time.monotonic,
+        names: Sequence[str] | None = None,
         _state: _PoolState | None = None,
     ):
         self._models = list(models)
+        # Names only label the log lines, so we can see which provider is struggling.
+        self._names = list(names) if names else [f"model {i + 1}" for i in range(len(self._models))]
         self._state = _state or _PoolState(len(self._models), rest_seconds, clock)
 
     @property
@@ -49,7 +55,8 @@ class ModelPool:
         return list(self._models)
 
     def bind_tools(self, tools, **kwargs) -> "ModelPool":
-        return ModelPool([m.bind_tools(tools, **kwargs) for m in self._models], _state=self._state)
+        bound = [m.bind_tools(tools, **kwargs) for m in self._models]
+        return ModelPool(bound, names=self._names, _state=self._state)
 
     def invoke(self, messages, **kwargs):
         state, count = self._state, len(self._models)
@@ -65,9 +72,17 @@ class ModelPool:
                 reply = self._models[i].invoke(messages, **kwargs)
             except Exception as error:
                 last_error = error
-                if is_rate_limit(error):
+                resting = is_rate_limit(error)
+                if resting:
                     with state.lock:
                         state.resting_until[i] = state.clock() + state.rest_seconds
+                logger.warning(
+                    "%s failed, %s: %s: %.200s",
+                    self._names[i],
+                    "resting it" if resting else "trying the next model",
+                    type(error).__name__,
+                    error,
+                )
                 continue
             with state.lock:
                 state.next = (i + 1) % count  # the other model's turn next
@@ -82,7 +97,7 @@ PROVIDER_KEYS = {"groq": "groq_api_key", "openai": "openai_api_key", "google_gen
 def build_pool(specs: str, settings, temperature: float | None = None) -> ModelPool:
     """Build a pool from "provider:model,provider:model". Fails at startup, naming the
     missing key, rather than halfway through a chat."""
-    models = []
+    models, names = [], []
     for spec in filter(None, (part.strip() for part in specs.split(","))):
         provider, _, name = spec.partition(":")
         if provider not in PROVIDER_KEYS or not name:
@@ -102,6 +117,7 @@ def build_pool(specs: str, settings, temperature: float | None = None) -> ModelP
                 **extra,
             )
         )
+        names.append(spec)
     if not models:
         raise ValueError("No models listed")
-    return ModelPool(models)
+    return ModelPool(models, names=names)
