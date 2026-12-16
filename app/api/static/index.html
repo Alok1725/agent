@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HR/IT helpdesk</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>HR/IT helpdesk</h1>
+      <p id="who" class="muted"></p>
+    </header>
+
+    <form id="login-form" class="card">
+      <label for="employee-id">Employee ID</label>
+      <div class="row">
+        <input id="employee-id" name="employee_id" placeholder="E102" autocomplete="off" required maxlength="20">
+        <button type="submit">Log in</button>
+      </div>
+      <p class="muted small">Demo login, not real authentication. E101 is HR; E102 to E105 are employees.</p>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+
+    <section id="chat" hidden>
+      <ol id="messages" aria-live="polite"></ol>
+      <p id="status" class="muted" role="status"></p>
+      <button id="talk" type="button" class="talk">Hold to talk</button>
+      <form id="text-form" class="row">
+        <label for="message" class="visually-hidden">Type a question</label>
+        <input id="message" placeholder="Or type a question" autocomplete="off" maxlength="2000">
+        <button type="submit">Send</button>
+      </form>
+      <button id="logout" type="button" class="link">Log out</button>
+    </section>
+  </main>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

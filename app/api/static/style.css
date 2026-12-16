@@ -1,0 +1,36 @@
+:root {
+  --ink: #1d2433;
+  --muted: #5b6478;
+  --line: #d9dde5;
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --accent: #2f5bd3;
+  --accent-ink: #ffffff;
+  --live: #c2362b;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 44rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+.muted { color: var(--muted); }
+.small { font-size: .875rem; }
+.error { color: var(--live); min-height: 1.25rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1.25rem; }
+label { display: block; font-weight: 600; margin-bottom: .5rem; }
+.row { display: flex; gap: .5rem; }
+input { flex: 1; font: inherit; padding: .625rem .75rem; border: 1px solid var(--line); border-radius: .5rem; background: var(--card); }
+button { font: inherit; padding: .625rem 1rem; border: 0; border-radius: .5rem; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+button:disabled { opacity: .6; cursor: progress; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.link { background: none; color: var(--muted); padding: .5rem 0; text-decoration: underline; }
+#messages { list-style: none; padding: 0; margin: 1.5rem 0 1rem; display: grid; gap: .75rem; }
+#messages li { padding: .75rem 1rem; border-radius: .75rem; white-space: pre-wrap; line-height: 1.45; }
+#messages .user { background: var(--accent); color: var(--accent-ink); justify-self: end; max-width: 85%; }
+#messages .agent { background: var(--card); border: 1px solid var(--line); max-width: 95%; }
+#messages .tag { display: block; font-size: .75rem; opacity: .8; margin-bottom: .25rem; }
+.talk { width: 100%; padding: 1.25rem; font-size: 1.125rem; font-weight: 600; margin-bottom: .75rem; touch-action: none; user-select: none; }
+.talk.recording { background: var(--live); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

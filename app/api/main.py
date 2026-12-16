@@ -8,17 +8,25 @@ history lives in the checkpointer under "employee id / conversation id".
 import asyncio
 import base64
 import logging
+import secrets
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
+from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, Field
 
 from app.api.sessions import InvalidSession, SessionSigner
 from app.employees.access import Identity
+from app.config import Settings
 from app.employees.login import LoginError
+from app.runtime import open_agent, open_runtime, voice_services
 from app.voice.speech import MAX_AUDIO_BYTES
 from app.voice.turn import voice_turn
 
@@ -27,6 +35,13 @@ logger = logging.getLogger(__name__)
 # Same words whatever went wrong, so the reply does not reveal which IDs exist.
 LOGIN_FAILED = "Unknown employee ID."
 UNAVAILABLE = "The assistant is unavailable right now. Please try again in a minute."
+
+STATIC = Path(__file__).parent / "static"
+# The browser may run only our own script file, and play audio we made in the page.
+PAGE_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; media-src 'self' blob:; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+}
 
 
 @dataclass
@@ -106,6 +121,12 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
     if services is not None:
         app.state.services = services
 
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    @app.get("/", include_in_schema=False)
+    async def page() -> FileResponse:
+        return FileResponse(STATIC / "index.html", headers=PAGE_HEADERS)
+
     @app.get("/health")
     async def health() -> dict:
         return {"status": "ok"}
@@ -159,3 +180,30 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
         )
 
     return app
+
+
+def real_app() -> FastAPI:
+    """The server with real models, database and voice, opened once at startup."""
+    settings = Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        transcribe, speak = voice_services(settings)
+        # An empty SESSION_SECRET= counts as unset: an empty key would let anyone sign tokens.
+        secret = settings.session_secret.get_secret_value() if settings.session_secret else ""
+        if not secret:
+            logger.warning("SESSION_SECRET is not set: logins end when the server restarts")
+            secret = secrets.token_urlsafe(32)
+        # Conversations live in this process's memory for now; Postgres replaces it later.
+        checkpointer = InMemorySaver()
+        async with open_runtime(settings) as runtime:
+            app.state.services = Services(
+                login=runtime.login,
+                open_agent=lambda who: open_agent(runtime, who, checkpointer),
+                transcribe=transcribe,
+                speak=speak,
+                signer=SessionSigner(secret),
+            )
+            yield
+
+    return create_app(lifespan=lifespan)

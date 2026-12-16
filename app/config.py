@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     stt_model: str = "whisper-large-v3-turbo"
     tts_model: str = "canopylabs/orpheus-v1-english"
     tts_voice: str = "troy"  # also autumn, diana, hannah, austin, daniel
+    # Signs the web login tokens. Unset: a random one, so logins end on restart.
+    session_secret: SecretStr | None = None
     # The owner login, for setup and ingest only. The default matches docker-compose.yml.
     database_url: str = "postgresql://helpdesk:helpdesk@127.0.0.1:5433/helpdesk"
     # The login the MCP server uses: it can only read the employee tables.
