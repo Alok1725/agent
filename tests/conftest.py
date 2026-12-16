@@ -28,6 +28,10 @@ TEST_TICKETS_ROLE = "helpdesk_tickets_test"
 
 
 def missing_database() -> None:
+    """Skip locally, so the rest still runs. Fail in CI (GitHub sets CI=true): a skip
+    there would turn a broken database setup into a quiet green check."""
+    if os.environ.get("CI"):
+        pytest.fail("Postgres is not reachable in CI")
     pytest.skip("Postgres is not running: docker compose up -d db")
 
 
