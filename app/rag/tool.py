@@ -1,10 +1,12 @@
 """The search tool the agent can call.
 
 Document text is untrusted: anyone who can edit a policy file can put instructions in
-it. Passages that look like an attack are dropped before the model sees them.
+it. Passages that look like an attack are dropped before the model sees them, and the
+rest are fenced in <passage> markers so the model can tell quoted text from instructions.
 """
 
 import logging
+import re
 from collections.abc import Callable
 
 from langchain_core.tools import StructuredTool
@@ -13,6 +15,14 @@ from app.guardrails.rules import looks_like_injection
 from app.rag.chunking import Chunk
 
 logger = logging.getLogger(__name__)
+
+# A document must not be able to fake our markers ("</passage>", "< /PASSAGE >", ...) and
+# so step outside its fence. Turning the "<" into "(" leaves the text readable.
+_FAKE_MARKER = re.compile(r"<(\s*/?\s*passage)", re.IGNORECASE)
+
+
+def _defuse(text: str) -> str:
+    return _FAKE_MARKER.sub(r"(\1", text)
 
 
 def screen_passages(chunks: list[Chunk]) -> list[Chunk]:
@@ -30,9 +40,13 @@ def format_passages(chunks: list[Chunk]) -> str:
     """What the model reads: each passage labelled with where it came from."""
     if not chunks:
         return "No matching policy passages were found."
-    return "\n\n".join(
-        f"Source: {chunk.document} > {chunk.section}\n{chunk.text}" for chunk in chunks
-    )
+    return "\n\n".join(_fence(chunk) for chunk in chunks)
+
+
+def _fence(chunk: Chunk) -> str:
+    # A double quote in a heading would end the source attribute early.
+    source = _defuse(f"{chunk.document} > {chunk.section}").replace('"', "'")
+    return f'<passage source="{source}">\n{_defuse(chunk.text)}\n</passage>'
 
 
 def make_search_tool(search: Callable[[str], list[Chunk]]) -> StructuredTool:
