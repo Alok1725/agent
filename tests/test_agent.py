@@ -51,7 +51,9 @@ def test_agent_searches_then_answers_from_the_results():
 
     assert searched == ["sick days"]
     # The tool's result is in the history, so the model could read it before answering.
-    assert result["messages"][2].content == "Source: Leave Policy > Sick leave\n12 days a year."
+    assert result["messages"][2].content == (
+        '<passage source="Leave Policy > Sick leave">\n12 days a year.\n</passage>'
+    )
     assert result["messages"][-1].text == "12 days (Leave Policy > Sick leave)."
 
 
