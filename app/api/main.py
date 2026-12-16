@@ -6,18 +6,21 @@ history lives in the checkpointer under "employee id / conversation id".
 """
 
 import asyncio
+import base64
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
 from app.api.sessions import InvalidSession, SessionSigner
 from app.employees.access import Identity
 from app.employees.login import LoginError
+from app.voice.speech import MAX_AUDIO_BYTES
+from app.voice.turn import voice_turn
 
 logger = logging.getLogger(__name__)
 
@@ -56,6 +59,12 @@ class ChatReply(BaseModel):
     answer: str
 
 
+class VoiceReply(BaseModel):
+    question: str  # what was heard, so the user can spot a mishearing
+    answer: str
+    audio_base64: str  # WAV; empty if speech failed, the text still arrives
+
+
 @dataclass(frozen=True)
 class User:
     who: Identity
@@ -81,15 +90,15 @@ async def current_user(
     return User(who, f"{who.employee_id}/{session.thread_id}")
 
 
-async def ask_agent(services: Services, user: User, question: str) -> str:
+async def with_agent(services: Services, user: User, work):
+    """Run work(agent, config) with this user's agent; any outage becomes a 503."""
     config = {"configurable": {"thread_id": user.thread_id}}
     try:
         async with services.open_agent(user.who) as agent:
-            result = await agent.ainvoke({"messages": [("user", question)]}, config)
+            return await work(agent, config)
     except Exception:
         logger.exception("agent call failed for %s", user.who.employee_id)
         raise HTTPException(503, UNAVAILABLE) from None
-    return result["messages"][-1].text
 
 
 def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
@@ -115,6 +124,38 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
         user: Annotated[User, Depends(current_user)],
         services: Annotated[Services, Depends(get_services)],
     ) -> ChatReply:
-        return ChatReply(answer=await ask_agent(services, user, body.message))
+        async def ask(agent, config):
+            result = await agent.ainvoke({"messages": [("user", body.message)]}, config)
+            return result["messages"][-1].text
+
+        return ChatReply(answer=await with_agent(services, user, ask))
+
+    @app.post("/api/voice")
+    async def voice(
+        audio: UploadFile,
+        user: Annotated[User, Depends(current_user)],
+        services: Annotated[Services, Depends(get_services)],
+    ) -> VoiceReply:
+        # One byte over the limit is enough for the size check; the rest is never read.
+        data = await audio.read(MAX_AUDIO_BYTES + 1)
+
+        def speak_or_skip(text: str) -> bytes:
+            try:
+                return services.speak(text)
+            except Exception:
+                logger.warning("speech failed; sending the text answer only", exc_info=True)
+                return b""
+
+        async def turn(agent, config):
+            # Whisper tells the audio format from the file name, e.g. question.webm.
+            filename = audio.filename or "question.webm"
+            return await voice_turn(agent, config, data, services.transcribe, speak_or_skip, filename)
+
+        reply = await with_agent(services, user, turn)
+        return VoiceReply(
+            question=reply.question,
+            answer=reply.answer,
+            audio_base64=base64.b64encode(reply.audio).decode("ascii"),
+        )
 
     return app
