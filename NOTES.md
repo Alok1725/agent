@@ -282,3 +282,15 @@
   apostrophe. Answers are now normalised (NFKC, straight apostrophes) before checking.
   Second run: 10/10.
 - Defaults are now Groq only, so a reviewer needs one free key; .env can add Gemini.
+
+## 16 Dec: README and a fresh-machine test
+- Simulated a reviewer: a separate Compose project (its own empty database) with an env
+  file holding only GROQ_API_KEY. First the app refused to start, asking for a Gemini
+  key. Two causes, found one at a time:
+  1. My first simulation cleared variables with `VAR=` in the shell. On Windows an empty
+     variable counts as unset, so Compose fell back to my own .env for the model lists.
+     A separate --env-file is the honest way to simulate a fresh machine.
+  2. The image was older than the Groq-only defaults: `docker compose up` reuses an
+     existing image unless given --build. The README now says to keep --build.
+- After rebuilding: healthy with Groq only; policy, MCP and voice answers all worked on
+  the brand-new database. Then removed that copy and its volume.
