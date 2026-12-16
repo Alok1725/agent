@@ -9,6 +9,8 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 
+from langchain.chat_models import init_chat_model
+
 
 def is_rate_limit(error: Exception) -> bool:
     """Groq raises an error with status_code 429; Gemini says RESOURCE_EXHAUSTED."""
@@ -42,6 +44,10 @@ class ModelPool:
         self._models = list(models)
         self._state = _state or _PoolState(len(self._models), rest_seconds, clock)
 
+    @property
+    def models(self) -> list:
+        return list(self._models)
+
     def bind_tools(self, tools, **kwargs) -> "ModelPool":
         return ModelPool([m.bind_tools(tools, **kwargs) for m in self._models], _state=self._state)
 
@@ -69,5 +75,33 @@ class ModelPool:
         raise last_error
 
 
+# Which setting holds each provider's key. The env variable is the same name in capitals.
+PROVIDER_KEYS = {"groq": "groq_api_key", "openai": "openai_api_key", "google_genai": "gemini_api_key"}
+
+
 def build_pool(specs: str, settings, temperature: float | None = None) -> ModelPool:
-    return ModelPool([])
+    """Build a pool from "provider:model,provider:model". Fails at startup, naming the
+    missing key, rather than halfway through a chat."""
+    models = []
+    for spec in filter(None, (part.strip() for part in specs.split(","))):
+        provider, _, name = spec.partition(":")
+        if provider not in PROVIDER_KEYS or not name:
+            raise ValueError(f"Not a provider:model pair this app supports: {spec!r}")
+        key = getattr(settings, PROVIDER_KEYS[provider])
+        if key is None or not key.get_secret_value():
+            raise ValueError(f"{name} needs {PROVIDER_KEYS[provider].upper()} in .env")
+        extra = {} if temperature is None else {"temperature": temperature}
+        models.append(
+            init_chat_model(
+                name,
+                model_provider=provider,
+                api_key=key.get_secret_value(),
+                # The clients' own retries wait longer and longer; the pool switches instead.
+                max_retries=1,
+                timeout=30,
+                **extra,
+            )
+        )
+    if not models:
+        raise ValueError("No models listed")
+    return ModelPool(models)

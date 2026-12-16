@@ -128,6 +128,7 @@ def test_models_give_up_quickly_so_the_pool_can_switch():
     # The clients' own retries wait longer and longer; one hung for five minutes.
     pool = build_pool("groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash", keys())
 
+    assert len(pool.models) == 2  # an empty pool would pass the next line trivially
     assert all(m.max_retries <= 1 for m in pool.models)
 
 
