@@ -248,3 +248,28 @@
   answered from the saved conversation. Needs SESSION_SECRET set, or the token dies.
 - Open: the mock ticket store is still in memory, so after a restart ticket numbers start
   again at TCK-1001 while old conversations still mention the earlier ones.
+
+## 16 Dec: tickets in Postgres, then Docker
+- Tickets moved to a tickets table: an identity column numbers them from 1001, so
+  numbers keep counting after a restart and stay unique under concurrent requests. A
+  fourth login, helpdesk_tickets, can add a ticket and read back its number only; it
+  cannot read summaries, which may hold personal details.
+- The new foreign key broke setup: the seed began with TRUNCATE employees, which Postgres
+  refuses while tickets refer to employees, and every employee test failed with it.
+  The seed is now upserts (insert or reset values), so setup is safe to rerun and keeps
+  tickets. That matters because Docker runs setup on every start.
+- Docker: one image for a one-off setup job (tables, logins, policy ingest) and the web
+  server, which starts only after setup succeeds and has a /health check. Runs as an
+  ordinary user; the embedding model is downloaded at build time.
+- Each container gets only the variables it lists, not the whole .env. The app gets the
+  database address without the owner's password and connects only with its own logins.
+  Unset variables arrive as empty strings, which first would have meant "no models";
+  settings now treat empty as "use the default" (env_ignore_empty).
+- My first check that the owner password was absent said "yes": the shell pattern
+  matched the colon in "postgresql:". Parsing the URL showed no password. Check the
+  check.
+- Verified in Docker: login, text, voice, a ticket (TCK-1003 continuing the numbering),
+  and that tickets survive docker compose down and up.
+- Not done: the MCP server in its own container. With stdio it is a child process of
+  the app, which already gives it only three variables. A separate container would need
+  an HTTP transport and a signed identity per request; README should describe it.

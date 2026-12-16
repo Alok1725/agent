@@ -1,3 +1,13 @@
+# docker compose up --build   then open http://127.0.0.1:8000
+# For local development without Docker, start only the database: docker compose up -d db
+
+# The database logins' passwords, shared by setup (which creates them) and the app.
+x-logins: &logins
+  READONLY_PASSWORD: ${READONLY_PASSWORD:-readonly}
+  APP_PASSWORD: ${APP_PASSWORD:-app}
+  MEMORY_PASSWORD: ${MEMORY_PASSWORD:-memory}
+  TICKETS_PASSWORD: ${TICKETS_PASSWORD:-tickets}
+
 services:
   db:
     image: pgvector/pgvector:1.0.0-pg18 # Postgres with the pgvector extension
@@ -14,6 +24,53 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Runs once per start: tables, sample data, logins, then the policy documents. Safe to
+  # rerun: nothing is deleted, so conversations and tickets survive.
+  setup:
+    build: .
+    image: hr-helpdesk-agent # one image for setup and app
+    command: ["sh", "-c", "python -m app.employees.setup && python -m app.rag.ingest"]
+    environment:
+      <<: *logins
+      DATABASE_URL: postgresql://helpdesk:${POSTGRES_PASSWORD:-helpdesk}@db:5432/helpdesk
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    image: hr-helpdesk-agent
+    pull_policy: never # built by the setup service above
+    # Only the variables the app needs; unset ones arrive empty and mean "use the default".
+    environment:
+      <<: *logins
+      # Where the database is, without the owner's password: the app only ever connects
+      # with its own narrow logins.
+      DATABASE_URL: postgresql://helpdesk@db:5432/helpdesk
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      AGENT_MODELS: ${AGENT_MODELS:-}
+      CLASSIFIER_MODELS: ${CLASSIFIER_MODELS:-}
+      STT_MODEL: ${STT_MODEL:-}
+      TTS_MODEL: ${TTS_MODEL:-}
+      TTS_VOICE: ${TTS_VOICE:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    restart: unless-stopped
 
 volumes:
   db-data:
