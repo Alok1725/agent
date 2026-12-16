@@ -273,3 +273,12 @@
 - Not done: the MCP server in its own container. With stdio it is a child process of
   the app, which already gives it only three variables. A separate container would need
   an HTTP transport and a signed identity per request; README should describe it.
+
+## 16 Dec: the 10 assignment questions (evals/assignment_eval.py)
+- Real agent, models, search, MCP server and database; a fresh in-memory conversation
+  per question, so nothing is saved and the ticket question is never confirmed.
+- First run: 8/10, but both failures were my checks, not the agent. The model wrote
+  "ThinkPad T14" with a narrow no-break space (U+202F) and "couldn't" with a curly
+  apostrophe. Answers are now normalised (NFKC, straight apostrophes) before checking.
+  Second run: 10/10.
+- Defaults are now Groq only, so a reviewer needs one free key; .env can add Gemini.
