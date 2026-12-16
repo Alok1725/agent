@@ -8,7 +8,7 @@ from app.agent import build_agent
 from app.conversation import ask
 from app.employees.access import Identity
 from app.tickets.store import TicketStore
-from app.tickets.tool import is_confirmation, make_ticket_tool
+from app.tickets.tool import DECLINED_REPLY, is_confirmation, make_ticket_tool
 from tests.fakes import ToolCallingFakeModel
 
 ME = Identity("E102", "employee")
@@ -39,7 +39,8 @@ def test_anything_else_does_not(reply):
 def test_the_model_cannot_choose_whose_ticket_it_is():
     tool = make_ticket_tool(ME, TicketStore())
 
-    assert set(tool.args) == {"category", "summary", "details"}
+    # What the model is shown and may fill in:
+    assert set(tool.tool_call_schema.model_json_schema()["properties"]) == {"category", "summary", "details"}
 
 
 def ticket_agent(store, *model_turns):
@@ -85,16 +86,25 @@ def test_yes_files_the_ticket_for_the_logged_in_employee():
     assert answer == "Done: ticket TCK-1001 is open."
 
 
-def test_anything_else_cancels_and_files_nothing():
+def test_anything_else_cancels_with_a_fixed_reply_and_no_model_call():
     store = TicketStore()
-    agent = ticket_agent(store, AIMessage("OK, I did not raise it."))
+    agent = ticket_agent(store)  # no scripted turn left: calling the model would fail
 
     _, answer = chat(agent, "Raise a ticket", "Actually, no")
 
     assert store.tickets == []
-    assert answer == "OK, I did not raise it."
+    assert answer == DECLINED_REPLY
+    # The history still records why, for the model's next turn.
     tool_result = agent.get_state(CONFIG).values["messages"][-2]
     assert "no ticket was created" in tool_result.text.lower()
+
+
+def test_after_a_decline_the_next_message_is_a_new_question():
+    agent = ticket_agent(TicketStore(), AIMessage("You get 12 sick days."))
+
+    *_, answer = chat(agent, "Raise a ticket", "no", "How many sick days?")
+
+    assert answer == "You get 12 sick days."
 
 
 def test_after_the_answer_the_next_message_is_a_new_question():
