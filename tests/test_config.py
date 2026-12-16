@@ -44,3 +44,16 @@ def test_voice_uses_groq_whisper_and_orpheus_by_default():
     assert settings.stt_model == "whisper-large-v3-turbo"
     assert settings.tts_model == "canopylabs/orpheus-v1-english"
     assert settings.tts_voice == "troy"
+
+
+def test_empty_variables_mean_use_the_default(monkeypatch):
+    # Docker Compose passes an unset ${VAR:-} as an empty string.
+    monkeypatch.setenv("AGENT_MODELS", "")
+    monkeypatch.setenv("SESSION_SECRET", "")
+    monkeypatch.setenv("GROQ_API_KEY", "")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.agent_models == "groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash"
+    assert settings.session_secret is None
+    assert settings.groq_api_key is None
