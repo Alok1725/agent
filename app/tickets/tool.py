@@ -7,10 +7,11 @@ cannot file one without the user's yes.
 """
 
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
-from langchain_core.tools import StructuredTool
-from langgraph.types import interrupt
+from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.tools import InjectedToolCallId, StructuredTool
+from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
 from app.employees.access import Identity
@@ -37,6 +38,8 @@ class TicketRequest(BaseModel):
     category: Literal["hr", "it"] = Field(description="hr for people topics, it for technology")
     summary: str = Field(max_length=120, description="One line naming the problem")
     details: str = Field(default="", max_length=1000, description="What the user said about it")
+    # Filled in by LangGraph, hidden from the model: which tool call this answers.
+    tool_call_id: Annotated[str, InjectedToolCallId]
 
 
 def confirmation_prompt(category: str, summary: str, details: str) -> str:
@@ -48,11 +51,16 @@ def confirmation_prompt(category: str, summary: str, details: str) -> str:
 
 
 def make_ticket_tool(who: Identity, store: TicketStore) -> StructuredTool:
-    def create_ticket(category: str, summary: str, details: str = "") -> str:
+    def create_ticket(category: str, summary: str, tool_call_id: str, details: str = ""):
         # Pauses here. On resume, interrupt() returns the user's reply.
         reply = interrupt({"prompt": confirmation_prompt(category, summary, details)})
         if not is_confirmation(reply):
-            return CANCELLED
+            # The reply is written by code and the turn ends: the model, left to answer,
+            # kept asking the user to confirm after they had said no.
+            return Command(update={"messages": [
+                ToolMessage(CANCELLED, tool_call_id=tool_call_id),
+                AIMessage(DECLINED_REPLY),
+            ]})
         ticket = store.create(who.employee_id, category, summary, details)
         return f"Created ticket {ticket.id} ({category.upper()}) for {who.employee_id}: {summary}"
 

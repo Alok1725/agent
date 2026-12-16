@@ -5,10 +5,12 @@
                   allowed
                      v
                    model --(asks for a tool?)-- yes -> run tool -> back to model
-                     |
-                     +-- no -> output_guard (hides personal details) -> answer
+                     |                                     |
+                     |                     (or the tool wrote the reply itself)
+                     |                                     v
+                     +-- no -----------> output_guard (hides personal details) -> answer
 
-Tickets get added later as another tool.
+create_ticket pauses inside the tool until the user confirms (see app/tickets/tool.py).
 """
 
 from collections.abc import Callable
@@ -96,6 +98,10 @@ def build_agent(
         # A tool request goes to the tools; a finished answer goes to the output guard.
         return "tools" if tools and tools_condition(state) == "tools" else "output_guard"
 
+    def after_tools(state: MessagesState) -> str:
+        # A tool may finish the turn itself by writing the reply (a declined ticket).
+        return "output_guard" if isinstance(state["messages"][-1], AIMessage) else "model"
+
     def output_guard(state: MessagesState):
         answer = state["messages"][-1]
         safe = redact(answer.text)
@@ -115,5 +121,5 @@ def build_agent(
     graph.add_edge("output_guard", END)
     if tools:
         graph.add_node("tools", ToolNode(tools))
-        graph.add_edge("tools", "model")
+        graph.add_conditional_edges("tools", after_tools, ["model", "output_guard"])
     return graph.compile(checkpointer=checkpointer)
