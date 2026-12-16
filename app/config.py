@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     # Conversation memory's login: reads and writes saved conversations only.
     memory_password: str = "memory"
     memory_role: str = "helpdesk_memory"
+    # Ticket store's login: adds tickets, cannot read them back.
+    tickets_password: str = "tickets"
+    tickets_role: str = "helpdesk_tickets"
 
     @property
     def readonly_database_url(self) -> str:
@@ -45,6 +48,10 @@ class Settings(BaseSettings):
     @property
     def memory_database_url(self) -> str:
         return self._url_for(self.memory_role, self.memory_password)
+
+    @property
+    def tickets_database_url(self) -> str:
+        return self._url_for(self.tickets_role, self.tickets_password)
 
     def _url_for(self, role: str, password: str) -> str:
         """database_url with its login swapped for another one."""

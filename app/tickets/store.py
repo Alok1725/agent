@@ -36,4 +36,10 @@ class PostgresTicketStore:
         self._connect = connect  # e.g. pool.connection
 
     def create(self, employee_id: str, category: str, summary: str, details: str) -> Ticket:
-        return Ticket("", "", "", "", "")
+        with self._connect() as conn:
+            (number,) = conn.execute(
+                "INSERT INTO tickets (employee_id, category, summary, details)"
+                " VALUES (%s, %s, %s, %s) RETURNING number",
+                (employee_id, category, summary, details),
+            ).fetchone()
+        return Ticket(f"TCK-{number}", employee_id, category, summary, details)

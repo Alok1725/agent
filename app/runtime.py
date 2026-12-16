@@ -20,7 +20,7 @@ from app.models import ModelPool, build_pool
 from app.rag.embeddings import Embedder
 from app.rag.store import hybrid_search
 from app.rag.tool import make_search_tool
-from app.tickets.store import TicketStore
+from app.tickets.store import PostgresTicketStore
 from app.tickets.tool import make_ticket_tool
 from app.voice.speech import Speaker, Transcriber
 
@@ -32,7 +32,7 @@ class Runtime:
     input_check: object
     embedder: Embedder
     pool: ConnectionPool
-    tickets: TicketStore
+    tickets: PostgresTicketStore
     memory: ThreadedPostgresSaver  # saved conversations, in Postgres
 
     def login(self, employee_id: str) -> Identity:
@@ -66,9 +66,11 @@ async def open_runtime(settings: Settings) -> AsyncIterator[Runtime]:
     # search policies and look up roles, nothing more.
     with (
         ConnectionPool(settings.app_database_url, min_size=1, max_size=4, open=True) as pool,
+        ConnectionPool(settings.tickets_database_url, min_size=1, max_size=2, open=True) as ticket_pool,
         open_memory(settings.memory_database_url) as memory,
     ):
-        yield Runtime(settings, model, input_check, Embedder(), pool, TicketStore(), memory)
+        tickets = PostgresTicketStore(ticket_pool.connection)
+        yield Runtime(settings, model, input_check, Embedder(), pool, tickets, memory)
 
 
 @asynccontextmanager

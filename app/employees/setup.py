@@ -95,8 +95,18 @@ def create_memory_role(conn: psycopg.Connection, password: str, role_name: str =
 
 
 def create_tickets_role(conn: psycopg.Connection, password: str, role_name: str = TICKETS_ROLE) -> None:
-    """The ticket store's login."""
+    """The ticket store's login: add a ticket and read back its number, nothing else.
+
+    It cannot read tickets: their summaries may hold personal details.
+    """
     create_login(conn, role_name, password)
+    role = sql.Identifier(role_name)
+    conn.execute(sql.SQL("ALTER ROLE {role} SET default_transaction_read_only = off").format(role=role))
+    conn.execute(
+        sql.SQL("GRANT INSERT (employee_id, category, summary, details) ON tickets TO {role}").format(role=role)
+    )
+    # INSERT ... RETURNING number needs to read that one column.
+    conn.execute(sql.SQL("GRANT SELECT (number) ON tickets TO {role}").format(role=role))
 
 
 def lock_down_database(conn: psycopg.Connection, role_names: list[str]) -> None:
@@ -127,8 +137,10 @@ def main() -> None:
         create_app_role(conn, settings.app_password, settings.app_role)
         create_checkpoint_tables(settings.database_url)
         create_memory_role(conn, settings.memory_password, settings.memory_role)
-        lock_down_database(conn, [settings.readonly_role, settings.app_role, settings.memory_role])
-    print("Tables, sample data and the read-only, app and memory logins are ready.")
+        create_tickets_role(conn, settings.tickets_password, settings.tickets_role)
+        logins = [settings.readonly_role, settings.app_role, settings.memory_role, settings.tickets_role]
+        lock_down_database(conn, logins)
+    print("Tables, sample data and the read-only, app, memory and tickets logins are ready.")
 
 
 if __name__ == "__main__":
