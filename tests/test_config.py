@@ -36,3 +36,11 @@ def test_the_agent_and_the_classifier_each_take_turns_between_two_providers():
 
     assert settings.agent_models == "groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash"
     assert settings.classifier_models == "groq:openai/gpt-oss-20b,google_genai:gemini-3.5-flash-lite"
+
+
+def test_voice_uses_groq_whisper_and_orpheus_by_default():
+    settings = Settings(_env_file=None)
+
+    assert settings.stt_model == "whisper-large-v3-turbo"
+    assert settings.tts_model == "canopylabs/orpheus-v1-english"
+    assert settings.tts_voice == "troy"
