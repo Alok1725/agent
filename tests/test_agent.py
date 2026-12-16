@@ -126,3 +126,38 @@ def test_the_agent_uses_the_input_check_it_is_given():
 
     assert model.seen == []
     assert result["messages"][-1].text == BLOCKED_REPLY
+
+
+def test_personal_details_in_the_answer_are_hidden_and_not_kept():
+    model = RecordingFakeModel(
+        messages=iter([AIMessage("Write to priya.sharma@lumora.example."), AIMessage("ok")])
+    )
+    agent = build_agent(model, InMemorySaver())
+    config = {"configurable": {"thread_id": "t"}}
+
+    result = agent.invoke({"messages": [("user", "What is E101's email?")]}, config)
+    agent.invoke({"messages": [("user", "Thanks")]}, config)
+
+    assert result["messages"][-1].text == "Write to <EMAIL_ADDRESS>."
+    # The answer is replaced in the history too, so it is never sent back to the model.
+    sent_back = " ".join(str(message.content) for message in model.seen[1])
+    assert "priya.sharma" not in sent_back
+
+
+def test_an_answer_after_a_tool_call_is_checked_too():
+    ask_for_profile = AIMessage(
+        "", tool_calls=[{"name": "get_employee_profile", "args": {}, "id": "call_1"}]
+    )
+    answer = AIMessage("Your email is rahul.verma@lumora.example (Employee record).")
+    profile = StructuredTool.from_function(
+        lambda: "E102 Rahul Verma, rahul.verma@lumora.example",
+        name="get_employee_profile",
+        description="Profile of the logged-in user.",
+    )
+    agent = build_agent(
+        ToolCallingFakeModel(messages=iter([ask_for_profile, answer])), InMemorySaver(), tools=[profile]
+    )
+
+    result = agent.invoke({"messages": [("user", "My email?")]}, {"configurable": {"thread_id": "t"}})
+
+    assert result["messages"][-1].text == "Your email is <EMAIL_ADDRESS> (Employee record)."
