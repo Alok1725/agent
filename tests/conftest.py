@@ -11,6 +11,7 @@ from app.employees.setup import (
     create_app_role,
     create_memory_role,
     create_readonly_role,
+    create_tickets_role,
     create_tables,
     load_sample_data,
     lock_down_database,
@@ -23,6 +24,7 @@ from app.rag.store import create_schema
 TEST_ROLE = "helpdesk_readonly_test"
 TEST_APP_ROLE = "helpdesk_app_test"
 TEST_MEMORY_ROLE = "helpdesk_memory_test"
+TEST_TICKETS_ROLE = "helpdesk_tickets_test"
 
 
 @pytest.fixture(scope="session")
@@ -43,7 +45,7 @@ def db(test_database_url):
     """A connection to the test database with no tables."""
     with psycopg.connect(test_database_url, autocommit=True) as conn:
         conn.execute(
-            "DROP TABLE IF EXISTS policy_chunks, assets, leave_balances, employees, "
+            "DROP TABLE IF EXISTS policy_chunks, tickets, assets, leave_balances, employees, "
             "checkpoints, checkpoint_blobs, checkpoint_writes, checkpoint_migrations"
         )
         yield conn
@@ -89,3 +91,11 @@ def memory_url(employees, test_database_url):
     create_memory_role(employees, "memory-secret-for-test", TEST_MEMORY_ROLE)
     lock_down_database(employees, [TEST_MEMORY_ROLE])
     return make_conninfo(test_database_url, user=TEST_MEMORY_ROLE, password="memory-secret-for-test")
+
+
+@pytest.fixture
+def tickets_url(employees, test_database_url):
+    """Connection string for the ticket store's login on the test database."""
+    create_tickets_role(employees, "tickets-secret-for-test", TEST_TICKETS_ROLE)
+    lock_down_database(employees, [TEST_TICKETS_ROLE])
+    return make_conninfo(test_database_url, user=TEST_TICKETS_ROLE, password="tickets-secret-for-test")

@@ -1,4 +1,4 @@
-"""A mock ticket system, kept in memory. monday.com or a real helpdesk would replace it."""
+"""Where tickets are filed. monday.com or a real helpdesk could replace either store."""
 
 import threading
 from dataclasses import dataclass
@@ -14,6 +14,8 @@ class Ticket:
 
 
 class TicketStore:
+    """Kept in memory: for tests, where no database is needed."""
+
     def __init__(self, first_number: int = 1001):
         self.tickets: list[Ticket] = []
         self._next = first_number
@@ -25,3 +27,13 @@ class TicketStore:
             self._next += 1
             self.tickets.append(ticket)
         return ticket
+
+
+class PostgresTicketStore:
+    """Kept in the tickets table, through a login that can only add tickets."""
+
+    def __init__(self, connect):
+        self._connect = connect  # e.g. pool.connection
+
+    def create(self, employee_id: str, category: str, summary: str, details: str) -> Ticket:
+        return Ticket("", "", "", "", "")

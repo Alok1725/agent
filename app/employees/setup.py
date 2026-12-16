@@ -17,6 +17,7 @@ READONLY_ROLE = "helpdesk_readonly"
 READONLY_TABLES = ("employees", "leave_balances", "assets")
 APP_ROLE = "helpdesk_app"
 MEMORY_ROLE = "helpdesk_memory"
+TICKETS_ROLE = "helpdesk_tickets"
 
 
 def create_tables(conn: psycopg.Connection) -> None:
@@ -91,6 +92,11 @@ def create_memory_role(conn: psycopg.Connection, password: str, role_name: str =
                 table=sql.Identifier(table), role=role
             )
         )
+
+
+def create_tickets_role(conn: psycopg.Connection, password: str, role_name: str = TICKETS_ROLE) -> None:
+    """The ticket store's login."""
+    create_login(conn, role_name, password)
 
 
 def lock_down_database(conn: psycopg.Connection, role_names: list[str]) -> None:

@@ -21,3 +21,14 @@ CREATE TABLE IF NOT EXISTS assets (
     model text NOT NULL,
     assigned_on date NOT NULL
 );
+
+-- Tickets raised through the helpdesk. Numbers come from the database, so they keep
+-- counting across restarts and stay unique when two requests arrive at once.
+CREATE TABLE IF NOT EXISTS tickets (
+    number int GENERATED ALWAYS AS IDENTITY (START WITH 1001) PRIMARY KEY,
+    employee_id text NOT NULL REFERENCES employees (id),
+    category text NOT NULL CHECK (category IN ('hr', 'it')),
+    summary text NOT NULL CHECK (length(summary) BETWEEN 1 AND 120),
+    details text NOT NULL DEFAULT '' CHECK (length(details) <= 1000),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
