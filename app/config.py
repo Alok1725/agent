@@ -16,8 +16,9 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
     # Comma-separated provider:model lists. The models in a list take turns (app/models.py).
-    agent_models: str = "groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash"
-    classifier_models: str = "groq:openai/gpt-oss-20b,google_genai:gemini-3.5-flash-lite"
+    # Groq only by default, so one free key runs everything; .env can add Gemini.
+    agent_models: str = "groq:openai/gpt-oss-120b"
+    classifier_models: str = "groq:openai/gpt-oss-20b"
     # Voice, both on Groq: Whisper turns speech into text, Orpheus reads answers aloud.
     stt_model: str = "whisper-large-v3-turbo"
     tts_model: str = "canopylabs/orpheus-v1-english"
