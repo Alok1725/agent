@@ -19,7 +19,10 @@ from app.tickets.store import TicketStore
 # Whole replies only: "yes? wait, no" or "not yes" must not count.
 _YES = {"yes", "y", "yes please", "yes create it", "confirm", "go ahead", "ok", "okay", "sure"}
 
-CANCELLED = "The user did not confirm, so no ticket was created."
+CANCELLED = (
+    "The user did not say yes, so no ticket was created. Respect that: do not ask them to "
+    "confirm again unless they bring it up."
+)
 
 
 def is_confirmation(reply: str) -> bool:
