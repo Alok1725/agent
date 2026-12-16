@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # The chat's own login: policy search and login lookup only.
     app_password: str = "app"
     app_role: str = "helpdesk_app"
+    # Conversation memory's login: reads and writes saved conversations only.
+    memory_password: str = "memory"
+    memory_role: str = "helpdesk_memory"
 
     @property
     def readonly_database_url(self) -> str:
@@ -38,6 +41,10 @@ class Settings(BaseSettings):
     @property
     def app_database_url(self) -> str:
         return self._url_for(self.app_role, self.app_password)
+
+    @property
+    def memory_database_url(self) -> str:
+        return self._url_for(self.memory_role, self.memory_password)
 
     def _url_for(self, role: str, password: str) -> str:
         """database_url with its login swapped for another one."""

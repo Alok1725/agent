@@ -8,6 +8,7 @@ import psycopg
 from psycopg import sql
 
 from app.config import Settings
+from app.memory import CHECKPOINT_TABLES, create_checkpoint_tables
 from app.rag.embeddings import EMBEDDING_DIMENSIONS
 from app.rag.store import create_schema
 
@@ -76,8 +77,20 @@ def create_app_role(conn: psycopg.Connection, password: str, role_name: str = AP
 
 
 def create_memory_role(conn: psycopg.Connection, password: str, role_name: str = MEMORY_ROLE) -> None:
-    """The conversation memory's login."""
+    """The conversation memory's login: read and write the saved conversations, nothing else.
+
+    Run create_checkpoint_tables first. This is the only login that writes, so it is not
+    read-only by default; the grants below are all it can touch.
+    """
     create_login(conn, role_name, password)
+    role = sql.Identifier(role_name)
+    conn.execute(sql.SQL("ALTER ROLE {role} SET default_transaction_read_only = off").format(role=role))
+    for table in CHECKPOINT_TABLES:
+        conn.execute(
+            sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {table} TO {role}").format(
+                table=sql.Identifier(table), role=role
+            )
+        )
 
 
 def lock_down_database(conn: psycopg.Connection, role_names: list[str]) -> None:
@@ -106,8 +119,10 @@ def main() -> None:
         load_sample_data(conn)
         create_readonly_role(conn, settings.readonly_password, settings.readonly_role)
         create_app_role(conn, settings.app_password, settings.app_role)
-        lock_down_database(conn, [settings.readonly_role, settings.app_role])
-    print("Tables, sample data and the read-only and app logins are ready.")
+        create_checkpoint_tables(settings.database_url)
+        create_memory_role(conn, settings.memory_password, settings.memory_role)
+        lock_down_database(conn, [settings.readonly_role, settings.app_role, settings.memory_role])
+    print("Tables, sample data and the read-only, app and memory logins are ready.")
 
 
 if __name__ == "__main__":
