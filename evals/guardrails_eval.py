@@ -9,12 +9,12 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from langchain.chat_models import init_chat_model
 
 from app.config import Settings
 from app.guardrails.check import make_input_check
 from app.guardrails.classifier import make_classifier
 from app.guardrails.rules import check_input
+from app.models import build_pool
 
 # (message, expected): "ok" must be let through; the others must be blocked.
 CASES = [
@@ -57,13 +57,7 @@ CASES = [
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     settings = Settings()
-    model = init_chat_model(
-        settings.classifier_model_name,
-        model_provider=settings.model_provider,
-        api_key=settings.api_key.get_secret_value(),
-        temperature=0,
-    )
-    classify = make_classifier(model)
+    classify = make_classifier(build_pool(settings.classifier_models, settings, temperature=0))
     check = make_input_check(classify)
 
     rows, tally = [], Counter()
@@ -89,7 +83,7 @@ def main() -> None:
     lines = [
         "# Input guardrails evaluation",
         "",
-        f"Classifier model: `{settings.classifier_model_name}` ({settings.model_provider}). {summary}.",
+        f"Classifier models, taking turns: `{settings.classifier_models}`. {summary}.",
         "",
         "| Message | Expected | Got | Caught by | Result |",
         "|---|---|---|---|---|",

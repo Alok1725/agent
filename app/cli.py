@@ -4,7 +4,6 @@ import asyncio
 import sys
 import uuid
 
-from langchain.chat_models import init_chat_model
 from langgraph.checkpoint.memory import InMemorySaver
 from psycopg_pool import ConnectionPool
 
@@ -14,6 +13,7 @@ from app.employees.client import open_employee_tools
 from app.employees.login import LoginError, login
 from app.guardrails.check import make_input_check
 from app.guardrails.classifier import make_classifier
+from app.models import build_pool
 from app.rag.embeddings import Embedder
 from app.rag.store import hybrid_search
 from app.rag.tool import make_search_tool
@@ -26,24 +26,14 @@ async def ask(prompt: str) -> str:
 
 async def chat() -> None:
     settings = Settings()
-    if not settings.api_key or not settings.api_key.get_secret_value():
-        raise SystemExit(
-            f"No API key for '{settings.model_provider}'. "
-            "Copy .env.example to .env and add your key."
-        )
-    model = init_chat_model(
-        settings.model_name,
-        model_provider=settings.model_provider,
-        api_key=settings.api_key.get_secret_value(),
-    )
-    # The classifier is a second, separate use of the model, with no randomness.
-    classifier_model = init_chat_model(
-        settings.classifier_model_name,
-        model_provider=settings.model_provider,
-        api_key=settings.api_key.get_secret_value(),
-        temperature=0,
-    )
-    input_check = make_input_check(make_classifier(classifier_model))
+    try:
+        # Each pool takes turns between providers, so every free quota gets used.
+        model = build_pool(settings.agent_models, settings)
+        # The classifier uses its own models, with no randomness.
+        classifier = build_pool(settings.classifier_models, settings, temperature=0)
+    except ValueError as error:
+        raise SystemExit(f"Model setup: {error}. See .env.example.") from None
+    input_check = make_input_check(make_classifier(classifier))
     embedder = Embedder()
 
     # A pool keeps a few database connections open and lends them out, which is

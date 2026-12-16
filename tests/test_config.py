@@ -30,9 +30,9 @@ def test_the_chat_connects_with_its_own_login():
     assert settings.app_database_url == "postgresql://the_app:ap@db.example:5433/helpdesk"
 
 
-def test_the_classifier_and_the_agent_use_separate_models_by_default():
-    # On Groq's free tier each model has its own daily request quota.
+def test_the_agent_and_the_classifier_each_take_turns_between_two_providers():
+    # On free tiers each model has its own daily quota, so four models share the work.
     settings = Settings(_env_file=None)
 
-    assert settings.model_name == "openai/gpt-oss-120b"
-    assert settings.classifier_model_name == "openai/gpt-oss-20b"
+    assert settings.agent_models == "groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash"
+    assert settings.classifier_models == "groq:openai/gpt-oss-20b,google_genai:gemini-3.5-flash-lite"
