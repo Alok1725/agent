@@ -10,6 +10,8 @@ from app.api.main import Services, create_app
 from app.api.sessions import SessionSigner
 from app.employees.access import Identity
 from app.employees.login import LoginError
+from app.tickets.store import TicketStore
+from app.tickets.tool import make_ticket_tool
 from app.voice.speech import MAX_AUDIO_BYTES
 from tests.fakes import FailingFakeModel, RecordingFakeModel
 
@@ -24,12 +26,12 @@ def fake_login(employee_id):
     return PEOPLE[employee_id]
 
 
-def make_client(model, transcribe=None, speak=None):
+def make_client(model, transcribe=None, speak=None, tools_for=lambda who: []):
     checkpointer = InMemorySaver()  # shared by all requests, like the real server's
 
     @asynccontextmanager
     async def open_agent(who):
-        yield build_agent(model, checkpointer, user=who)
+        yield build_agent(model, checkpointer, tools=tools_for(who), user=who)
 
     services = Services(fake_login, open_agent, transcribe, speak, SIGNER)
     return TestClient(create_app(services))
@@ -220,3 +222,20 @@ def test_the_push_to_talk_page_is_served():
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
     assert "Hold to talk" in response.text
+
+
+def test_a_ticket_waits_for_yes_across_separate_requests():
+    store = TicketStore()
+    ticket_call = AIMessage("", tool_calls=[{
+        "name": "create_ticket", "args": {"category": "it", "summary": "Laptop will not boot"}, "id": "c1",
+    }])
+    model = RecordingFakeModel(messages=iter([ticket_call, AIMessage("Ticket TCK-1001 is open.")]))
+    client = make_client(model, tools_for=lambda who: [make_ticket_tool(who, store)])
+    me = log_in(client, "E102")
+
+    asked = client.post("/api/chat", json={"message": "My laptop will not boot, raise a ticket"}, headers=me)
+    assert "Laptop will not boot" in asked.json()["answer"] and store.tickets == []
+
+    done = client.post("/api/chat", json={"message": "yes"}, headers=me)
+    assert done.json()["answer"] == "Ticket TCK-1001 is open."
+    assert [t.employee_id for t in store.tickets] == ["E102"]
