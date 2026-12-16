@@ -211,3 +211,22 @@
   Each request starts the user's MCP server again; fine for a demo, and the README
   should say how it would scale (keep one per active user, or a shared server that
   receives a signed identity).
+
+## 16 Dec: step 6 (ticket tool with confirmation)
+- Confirmation is enforced by code, not asked of the model: create_ticket calls
+  LangGraph's interrupt(), which pauses the graph inside the tool and saves its state.
+  The user's next message (typed or spoken) resumes it, and only a whole-reply "yes"
+  files the ticket. "yes? wait, no" does not count. The employee comes from the login;
+  the model has no field for it.
+- The confirmation text is written by code and does not pass the output guard, so it is
+  redacted separately (a phone number in the details was shown before the fix's test).
+- After the user said no, the model kept asking them to confirm, even with a tool
+  result telling it not to. A prompt fix made it worse. Fix in code: on a decline the
+  tool writes the reply itself ("OK, I have not raised a ticket.") and the turn ends
+  without a model call.
+- Real run: the model also proposed a ticket on its own when the IT Support Guide said
+  "if you have also lost your authentication device, raise a ticket". Good, and it is
+  also why the confirmation must not depend on the model.
+- Limit: while a ticket waits for yes, a new question in that message only cancels the
+  ticket; the user has to ask again. The reply is never sent to the model, so it cannot
+  carry an injection past the input guard.
