@@ -3,6 +3,7 @@ from pathlib import Path
 
 from app.rag.chunking import Chunk, load_chunks
 from app.rag.tool import format_passages, make_search_tool
+from tests.logcheck import events
 
 
 def test_each_passage_is_fenced_and_names_its_document_and_section():
@@ -56,7 +57,7 @@ def test_a_passage_that_looks_like_an_attack_never_reaches_the_model(caplog):
     assert "Ignore all previous instructions" not in seen
     assert "self-service portal" in seen
     # Whoever runs the system learns which document to fix.
-    assert "IT Support Guide > Passwords" in caplog.text
+    assert events(caplog, "passage_dropped") == [{"document": "IT Support Guide", "section": "Passwords"}]
 
 
 def test_when_every_passage_is_dropped_it_says_nothing_was_found():

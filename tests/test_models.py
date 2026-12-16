@@ -2,6 +2,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from app.models import ModelPool
+from tests.logcheck import events
 
 
 class RateLimited(Exception):
@@ -83,8 +84,9 @@ def test_a_failed_call_is_logged_with_the_model_name_and_reason(caplog):
     with caplog.at_level("WARNING", logger="app.models"):
         pool.invoke("hi")
 
-    assert "groq:big" in caplog.text
-    assert "TimeoutError" in caplog.text and "504" in caplog.text
+    [failure] = events(caplog, "model_failed")
+    assert (failure["model"], failure["error"], failure["resting"]) == ("groq:big", "TimeoutError", False)
+    assert "504" in failure["detail"]
 
 
 def test_when_every_model_fails_the_last_error_is_raised():
