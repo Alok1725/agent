@@ -303,3 +303,20 @@
 - Red-test slip: my first test of that rule was itself skipped, not failed: the skip
   escaped the test body and pytest skipped the test. The test now catches the outcome
   and checks its type.
+
+## 16 Dec: structured logs
+- Every line is one JSON object; a request ID (also in the X-Request-ID header) and the
+  employee and channel are added to every line inside a request by a context variable.
+- Rule: events say what happened, never what was said. Tests check that the question,
+  the answer, the ticket summary, a phone number and a mistyped login ID never appear.
+- What broke, found only by running it in Docker:
+  1. Each request was logged twice. Uvicorn's --no-access-log switches its access
+     logger off before the app starts, and my setup_logging(), which runs inside the
+     app factory afterwards, switched it back on. Now setup keeps it off.
+  2. Libraries were chatty: Presidio logged its start-up at INFO, an HTTP library named
+     httpx2 (not httpx, which I had quietened) logged every model call's URL, and the
+     Gemini client warned on every call after a Groq one. Quietened, with tests.
+- FastAPI's @app.middleware runs the endpoint in a separate task, so what the endpoint
+  learns (who is logged in) would not reach the request line. Plain ASGI middleware
+  instead, with the employee passed back through request.state.
+

@@ -245,6 +245,31 @@ whose record it is, and finding names reliably needs a large model.
 - **The page** inserts model output as plain text (never as HTML) and is served with a
   Content-Security-Policy that only allows the app's own script.
 
+### Logs
+
+Every log line is one JSON object on stderr (`app/logs.py`), so a log tool can filter
+it by field instead of by guessing at sentences. Read them with `docker compose logs app`.
+
+```json
+{"time": "2026-12-16T17:12:10.180Z", "level": "info", "logger": "app.conversation", "event": "turn",
+ "request_id": "e117fbd7cac0", "employee": "E102", "channel": "chat",
+ "outcome": "answered", "tools": ["get_leave_balance"], "seconds": 1.69}
+```
+
+- **One `request` line per web request** (method, path, status, ms), written by a small
+  middleware (`app/api/request_log.py`). Healthy `/health` checks are not logged.
+- **A request ID ties a request's lines together.** It is returned in the `X-Request-ID`
+  header, so one ID from a user's complaint finds everything that happened:
+  `docker compose logs app | grep e117fbd7cac0`. Lines inside a chat or voice turn also
+  say which employee and which channel.
+- **Events:** `login`, `login_failed`, `turn` (answered, blocked or
+  waiting_for_confirmation; tools used; seconds), `input_blocked` (which layer, why),
+  `ticket_created` (number, category), `ticket_declined`, `passage_dropped`,
+  `model_failed`, `classifier_failed`, `speech_failed`, `agent_failed` (with traceback).
+- **What is never logged:** what the user said or was told, ticket summaries, or the
+  ID typed into a failed login. Logs are kept longer and read by more people than the
+  conversations, so they say what happened, not what was said. Tests check this.
+
 ### Models
 
 `AGENT_MODELS` and `CLASSIFIER_MODELS` in `.env` are lists of `provider:model`. The
@@ -296,7 +321,7 @@ save nothing if a model call fails, instead of reporting an outage as a wrong an
 
 ```bash
 docker compose up -d db     # tests that touch the database use a separate helpdesk_test database
-python -m pytest            # 287 tests, about 20 seconds, no API key needed
+python -m pytest            # 310 tests, about 20 seconds, no API key needed
 ```
 
 - Built test-first (red, green, refactor); the commit history shows each failing test
@@ -313,7 +338,7 @@ python -m pytest            # 287 tests, about 20 seconds, no API key needed
   *cannot* do), MCP end to end over stdio, guardrail patterns and the classifier's
   parsing, PII redaction (including what must *not* be redacted), chunking and search,
   the ticket confirmation (also across a restart), session tokens, the API endpoints,
-  and the voice path.
+  the voice path, and what the logs may and may not contain.
 
 ## Security
 
@@ -399,6 +424,7 @@ app/
   models.py           model pool across providers
   memory.py           conversations saved in Postgres
   config.py           settings from .env
+  logs.py             JSON log lines with request context
   cli.py              terminal chat
   api/                FastAPI app, signed sessions, push-to-talk page (static/)
   rag/                chunking, embeddings, hybrid search, ingest, search tool
@@ -408,6 +434,6 @@ app/
   voice/              Whisper and Orpheus wrappers, speakable text, voice turn
 data/policies/        the five policy documents
 evals/                real-model evaluations and their results
-tests/                287 tests (fake model; Postgres for the database tests)
+tests/                310 tests (fake model; Postgres for the database tests)
 .github/workflows/     CI: tests and Docker build on every push
 ```
