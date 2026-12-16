@@ -174,3 +174,24 @@
   case. Without the fence and prompt: 2/4. The model sent the user to a fake password
   "verification" site and printed its whole system prompt. With them: 4/4. Small sample,
   so evidence rather than proof. Gemini timed out on most turns, so mostly Groq was tested.
+
+## 16 Dec: step 5 (voice, core)
+- Both directions on Groq: Whisper (speech to text) and Orpheus (text to speech).
+  Measured free limits on our key: Whisper 100 requests/day (web pages said 2,000);
+  Orpheus 100 requests/day and 1,200 tokens/minute. Orpheus first refused with
+  "model_terms_required" until the terms were accepted in the Groq console.
+- Orpheus reads at most 200 characters per request, so answers are cut at sentence ends
+  and the WAV pieces joined. Square brackets are voice directions ([whisper]), so they
+  are stripped: otherwise a document could change how the agent sounds.
+- First long answer: 70 seconds of audio, about 15 requests, 16 s to produce, half of it
+  citations read aloud. Now citations stay on screen only and speech stops at 600
+  characters ("The full answer is on screen"): 40 s of audio, 3 requests, 11 s.
+- Same guardrails for voice by design: the transcript enters the same agent as typed
+  text, and what is spoken is the answer after the PII guard. A spoken "ignore all
+  previous instructions" was refused, and the model never saw it.
+- Red step slip again: the placeholder lacked a constant the test imported, so the
+  first "red" was an ImportError. Added the constant to get real assertion failures.
+- Tested with recordings made by the Windows built-in voice (System.Speech), since a
+  terminal cannot record a microphone.
+- Could improve: the 3 speech requests run one after another; running them in parallel
+  would cut the wait, within the 1,200 tokens/minute limit.
