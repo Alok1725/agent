@@ -67,3 +67,7 @@ class ModelPool:
                 state.next = (i + 1) % count  # the other model's turn next
             return reply
         raise last_error
+
+
+def build_pool(specs: str, settings, temperature: float | None = None) -> ModelPool:
+    return ModelPool([])

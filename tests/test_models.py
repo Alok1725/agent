@@ -102,3 +102,43 @@ def test_tools_are_bound_to_every_model_and_resting_is_shared():
     with_tools = pool.bind_tools(["a tool"])
 
     assert answers(with_tools, 2) == ["gemini+tools", "gemini+tools"]
+
+
+from app.config import Settings  # noqa: E402
+from app.models import build_pool  # noqa: E402
+
+
+def keys(**overrides):
+    return Settings(_env_file=None, groq_api_key="gsk_test", gemini_api_key="gem_test", **overrides)
+
+
+def model_name(model):
+    return getattr(model, "model_name", None) or getattr(model, "model", "")
+
+
+def test_a_pool_is_built_from_provider_model_pairs():
+    pool = build_pool("groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash", keys())
+
+    assert [type(m).__name__ for m in pool.models] == ["ChatGroq", "ChatGoogleGenerativeAI"]
+    assert "gpt-oss-120b" in model_name(pool.models[0])
+    assert "gemini-3.5-flash" in model_name(pool.models[1])
+
+
+def test_models_give_up_quickly_so_the_pool_can_switch():
+    # The clients' own retries wait longer and longer; one hung for five minutes.
+    pool = build_pool("groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash", keys())
+
+    assert all(m.max_retries <= 1 for m in pool.models)
+
+
+def test_a_missing_key_is_named_at_startup():
+    settings = Settings(_env_file=None, groq_api_key="gsk_test")
+
+    with pytest.raises(ValueError, match="GEMINI_API_KEY"):
+        build_pool("groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash", settings)
+
+
+@pytest.mark.parametrize("specs", ["", "gemini-3.5-flash", "mystery:model-x", "groq:"])
+def test_a_malformed_list_is_refused(specs):
+    with pytest.raises(ValueError):
+        build_pool(specs, keys())

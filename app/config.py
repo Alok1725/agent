@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     # SecretStr hides the value if the settings are ever printed or logged.
     groq_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
+    # Comma-separated provider:model lists. The models in a list take turns (app/models.py).
+    agent_models: str = "groq:openai/gpt-oss-120b,google_genai:gemini-3.5-flash"
+    classifier_models: str = "groq:openai/gpt-oss-20b,google_genai:gemini-3.5-flash-lite"
     # The owner login, for setup and ingest only. The default matches docker-compose.yml.
     database_url: str = "postgresql://helpdesk:helpdesk@127.0.0.1:5433/helpdesk"
     # The login the MCP server uses: it can only read the employee tables.
