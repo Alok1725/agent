@@ -7,7 +7,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # env_ignore_empty: Docker Compose passes an unset ${VAR:-} as "", which must mean
+    # "use the default", not "no models" or an empty signing secret.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     # SecretStr hides the value if the settings are ever printed or logged.
     groq_api_key: SecretStr | None = None
