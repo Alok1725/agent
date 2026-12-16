@@ -12,6 +12,8 @@ from collections.abc import Callable, Sequence
 
 from langchain.chat_models import init_chat_model
 
+from app.logs import log_event
+
 logger = logging.getLogger(__name__)
 
 
@@ -76,13 +78,8 @@ class ModelPool:
                 if resting:
                     with state.lock:
                         state.resting_until[i] = state.clock() + state.rest_seconds
-                logger.warning(
-                    "%s failed, %s: %s: %.200s",
-                    self._names[i],
-                    "resting it" if resting else "trying the next model",
-                    type(error).__name__,
-                    error,
-                )
+                log_event(logger, "model_failed", logging.WARNING, model=self._names[i],
+                          error=type(error).__name__, detail=str(error)[:200], resting=resting)
                 continue
             with state.lock:
                 state.next = (i + 1) % count  # the other model's turn next

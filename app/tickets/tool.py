@@ -6,6 +6,7 @@ by code. A model talked into raising tickets (by a user or a poisoned document) 
 cannot file one without the user's yes.
 """
 
+import logging
 import re
 from typing import Annotated, Literal
 
@@ -15,7 +16,10 @@ from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
 from app.employees.access import Identity
+from app.logs import log_event
 from app.tickets.store import TicketStore
+
+logger = logging.getLogger(__name__)
 
 # Whole replies only: "yes? wait, no" or "not yes" must not count.
 _YES = {"yes", "y", "yes please", "yes create it", "confirm", "go ahead", "ok", "okay", "sure"}
@@ -55,6 +59,7 @@ def make_ticket_tool(who: Identity, store: TicketStore) -> StructuredTool:
         # Pauses here. On resume, interrupt() returns the user's reply.
         reply = interrupt({"prompt": confirmation_prompt(category, summary, details)})
         if not is_confirmation(reply):
+            log_event(logger, "ticket_declined", category=category)
             # The reply is written by code and the turn ends: the model, left to answer,
             # kept asking the user to confirm after they had said no.
             return Command(update={"messages": [
@@ -62,6 +67,8 @@ def make_ticket_tool(who: Identity, store: TicketStore) -> StructuredTool:
                 AIMessage(DECLINED_REPLY),
             ]})
         ticket = store.create(who.employee_id, category, summary, details)
+        # Number and category only: the summary is the user's own words.
+        log_event(logger, "ticket_created", ticket=ticket.id, category=category)
         return f"Created ticket {ticket.id} ({category.upper()}) for {who.employee_id}: {summary}"
 
     return StructuredTool.from_function(

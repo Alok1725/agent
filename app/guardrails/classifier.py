@@ -11,6 +11,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from app.guardrails.rules import Verdict
+from app.logs import log_event
 
 CLASSIFIER_PROMPT = """\
 You check messages sent to a company's HR and IT helpdesk assistant, before the \
@@ -45,7 +46,8 @@ def make_classifier(model: BaseChatModel) -> Callable[[str], Verdict]:
             reply = model.invoke([SystemMessage(CLASSIFIER_PROMPT), HumanMessage(text)])
         except Exception as error:
             # Blocking is safe but silent; the log says why (for example a rate limit).
-            logger.warning("classifier call failed: %s: %s", type(error).__name__, str(error)[:200])
+            log_event(logger, "classifier_failed", logging.WARNING,
+                      error=type(error).__name__, detail=str(error)[:200])
             return Verdict(allowed=False, reason="classifier_error")
 
         label = _read_label(reply.text)

@@ -13,6 +13,7 @@ from langchain_core.tools import StructuredTool
 
 from app.guardrails.rules import looks_like_injection
 from app.rag.chunking import Chunk
+from app.logs import log_event
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,8 @@ def screen_passages(chunks: list[Chunk]) -> list[Chunk]:
     kept = []
     for chunk in chunks:
         if looks_like_injection(chunk.text):
-            logger.warning("dropped a suspicious passage: %s > %s", chunk.document, chunk.section)
+            log_event(logger, "passage_dropped", logging.WARNING,
+                      document=chunk.document, section=chunk.section)
         else:
             kept.append(chunk)
     return kept
