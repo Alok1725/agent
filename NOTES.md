@@ -127,3 +127,21 @@
 - Budget: each chat turn costs 2-4 requests (classifier, model, tool rounds). Each Groq
   model has its own 100/day quota, so the classifier and the main model can use
   different models.
+
+## 16 Dec: two providers as equal partners (Groq + Gemini)
+- Free options checked: Gemini (free tier per project), OpenRouter (50/day), Cerebras (now
+  a card-only trial), local Ollama (a 4 GB GPU is too small for a good tool-calling model).
+- The Gemini client retries silently with growing waits by default: one test call hung
+  for 5+ minutes. Fix: max_retries=1 and timeout=30, and let the pool switch instead.
+- gemini-3.8-flash returned 504 DEADLINE_EXCEEDED on every try, so it is not used.
+  gemini-3.5-flash also gives an occasional 504; the pool hands that call to Groq.
+- Design: a ModelPool looks like one model to the agent. Calls take turns, a
+  rate-limited model rests 10 minutes, any other error moves on to the next model.
+  At first failures were silent (a whole turn went to Groq and I could not see why);
+  now each failure is logged with the model name and reason.
+- Mixing providers in one conversation works, including Groq calling a tool and Gemini
+  writing the answer. Quirks: Gemini reports "gemini-3.6-flash" when asked for 3.5-flash,
+  and gemini-3.5-flash-lite ignores temperature=0, so the classifier is not fully
+  repeatable on Gemini turns.
+- Eval with the classifier pool: 31/31, which also verifies the prompt fix for injections
+  that announce a fake rule.
