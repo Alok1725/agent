@@ -50,10 +50,15 @@ def normalize(text: str) -> str:
     return "\n".join(" ".join(line.split()) for line in text.splitlines())
 
 
+def looks_like_injection(text: str) -> bool:
+    """Used on the user's messages and on retrieved document text alike."""
+    normalized = normalize(text)
+    return any(pattern.search(normalized) for pattern in _INJECTION)
+
+
 def check_input(text: str) -> Verdict:
     if len(text) > MAX_CHARS:
         return Verdict(allowed=False, reason="too_long")
-    normalized = normalize(text)
-    if any(pattern.search(normalized) for pattern in _INJECTION):
+    if looks_like_injection(text):
         return Verdict(allowed=False, reason="prompt_injection")
     return Verdict(allowed=True)
