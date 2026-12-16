@@ -61,10 +61,15 @@ def setup_logging(level: int = logging.INFO) -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
-    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+    for name in ("uvicorn", "uvicorn.error"):
         server_logger = logging.getLogger(name)
         server_logger.handlers = []  # send them through the JSON handler above
         server_logger.propagate = True
-    # Libraries that would otherwise log every HTTP call to the model providers.
-    for noisy in ("httpx", "httpcore", "mcp"):
+    # Off: the app's own "request" line (app/api/request_log.py) replaces uvicorn's.
+    access = logging.getLogger("uvicorn.access")
+    access.handlers, access.propagate = [], False
+    # Libraries that would otherwise log every HTTP call or their own start-up steps.
+    for noisy in ("httpx", "httpx2", "httpcore", "mcp", "presidio-analyzer"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
+    # Warns on every Gemini call after a Groq one: expected, as the models take turns.
+    logging.getLogger("langchain_google_genai").setLevel(logging.ERROR)
