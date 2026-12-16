@@ -76,6 +76,17 @@ def test_any_other_error_moves_on_without_resting():
     assert groq.calls == 2  # not rested: a timeout may be a one-off
 
 
+def test_a_failed_call_is_logged_with_the_model_name_and_reason(caplog):
+    groq = FakeModel("groq", TimeoutError("504 DEADLINE_EXCEEDED"))
+    pool = ModelPool([groq, FakeModel("gemini")], names=["groq:big", "google_genai:flash"])
+
+    with caplog.at_level("WARNING", logger="app.models"):
+        pool.invoke("hi")
+
+    assert "groq:big" in caplog.text
+    assert "TimeoutError" in caplog.text and "504" in caplog.text
+
+
 def test_when_every_model_fails_the_last_error_is_raised():
     pool = ModelPool([FakeModel("groq", RateLimited("429")), FakeModel("gemini", TimeoutError("504"))])
 
