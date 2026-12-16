@@ -3,6 +3,8 @@
 import re
 
 MAX_SPEECH_CHARS = 200  # Orpheus reads at most 200 characters per request
+MAX_SPOKEN_CHARS = 600
+ON_SCREEN = "The full answer is on screen."
 
 _LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")  # [text](url) -> text
 _BRACKETS = re.compile(r"\[[^\]]*\]")  # Orpheus treats [whisper] etc. as voice directions
