@@ -59,7 +59,7 @@ def test_an_error_is_logged_with_its_type_and_trace(lines):
     [line] = read()
     assert line["event"] == "agent_failed"
     assert line["level"] == "error"
-    assert "TimeoutError: 504 DEADLINE_EXCEEDED" in line["error"]
+    assert "TimeoutError: 504 DEADLINE_EXCEEDED" in line["traceback"]
 
 
 def test_plain_log_calls_still_work(lines):
