@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -137,8 +137,15 @@ def create_app(services: Services | None = None, lifespan=None) -> FastAPI:
         return FileResponse(STATIC / "index.html", headers=PAGE_HEADERS)
 
     @app.get("/health")
-    async def health() -> dict:
-        return {"status": "ok"}
+    async def health(services: Annotated[Services, Depends(get_services)]) -> JSONResponse:
+        # Docker's health check. "ok" only if the database answers, so a stopped database
+        # shows the app as unhealthy instead of failing every login.
+        try:
+            await asyncio.to_thread(services.check_database)
+        except Exception as error:
+            log_event(logger, "health_failed", logging.WARNING, error=type(error).__name__)
+            return JSONResponse({"status": "unavailable"}, status_code=503)
+        return JSONResponse({"status": "ok"})
 
     @app.post("/api/login")
     async def login(body: LoginRequest, services: Annotated[Services, Depends(get_services)]) -> LoginReply:
@@ -216,6 +223,7 @@ def real_app() -> FastAPI:
                 transcribe=transcribe,
                 speak=speak,
                 signer=SessionSigner(secret),
+                check_database=runtime.check_database,
             )
             yield
 

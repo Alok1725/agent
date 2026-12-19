@@ -24,6 +24,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped # back after a PC or Docker restart, like the app
 
   # Runs once per start: tables, sample data, logins, then the policy documents. Safe to
   # rerun: nothing is deleted, so conversations and tickets survive.

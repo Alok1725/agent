@@ -17,7 +17,8 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import ChannelVersions, Checkpoint, CheckpointMetadata, CheckpointTuple
 from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
+
+from app.pools import open_pool
 
 CHECKPOINT_TABLES = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
 
@@ -71,11 +72,9 @@ class ThreadedPostgresSaver(PostgresSaver):
 @contextmanager
 def open_memory(database_url: str) -> Iterator[ThreadedPostgresSaver]:
     """Use the memory's own login: it can read and write these three tables only."""
-    with ConnectionPool(
+    with open_pool(
         database_url,
-        min_size=1,
         max_size=4,
         kwargs={"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0},
-        open=True,
     ) as pool:
         yield ThreadedPostgresSaver(pool)

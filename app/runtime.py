@@ -17,6 +17,7 @@ from app.guardrails.check import make_input_check
 from app.guardrails.classifier import make_classifier
 from app.memory import ThreadedPostgresSaver, open_memory
 from app.models import ModelPool, build_pool
+from app.pools import check_database, open_pool
 from app.rag.embeddings import Embedder
 from app.rag.store import hybrid_search
 from app.rag.tool import make_search_tool
@@ -39,6 +40,9 @@ class Runtime:
         """Simulated login: the role is looked up, never typed. Raises LoginError."""
         with self.pool.connection() as conn:
             return login(conn, employee_id)
+
+    def check_database(self) -> None:
+        check_database(self.pool)
 
     def search(self, question: str):
         vector = self.embedder.embed_question(question)
@@ -65,8 +69,8 @@ async def open_runtime(settings: Settings) -> AsyncIterator[Runtime]:
     # faster than reconnecting for every search. This is the app's own login: it can
     # search policies and look up roles, nothing more.
     with (
-        ConnectionPool(settings.app_database_url, min_size=1, max_size=4, open=True) as pool,
-        ConnectionPool(settings.tickets_database_url, min_size=1, max_size=2, open=True) as ticket_pool,
+        open_pool(settings.app_database_url, max_size=4) as pool,
+        open_pool(settings.tickets_database_url, max_size=2) as ticket_pool,
         open_memory(settings.memory_database_url) as memory,
     ):
         tickets = PostgresTicketStore(ticket_pool.connection)
