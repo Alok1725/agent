@@ -320,3 +320,16 @@
   learns (who is logged in) would not reach the request line. Plain ASGI middleware
   instead, with the employee passed back through request.state.
 
+## 19 Dec: the database did not come back after a PC restart
+- On recording day Docker showed the app as healthy, but the database container had
+  exited 18 hours earlier. Every login would have failed. Three gaps:
+  1. Only the app had a restart policy, so Docker brought back the app and not the
+     database. Both are now `restart: unless-stopped` (setup stays "no": it is a job).
+  2. /health only proved the web server was up. It now runs SELECT 1 with a 2-second
+     limit and answers 503 when the database is unreachable, so Docker shows unhealthy.
+  3. A database restart kills every open pooled connection, and the pool lent them out
+     anyway: a test that terminates a connection reproduced it (AdminShutdown). The
+     pools now check each connection before lending it.
+- Real check: stopped the database, the app turned unhealthy; started it, health was
+  ok and the first login worked.
+

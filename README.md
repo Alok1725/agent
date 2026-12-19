@@ -61,13 +61,13 @@ For spoken answers, accept the Orpheus text-to-speech terms once while logged in
 Groq: [console.groq.com/playground?model=canopylabs/orpheus-v1-english](https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english).
 Without it, spoken questions still work and the answer arrives as text.
 
-What the three services do:
+What the three services do (`db` and `app` start again by themselves when Docker restarts):
 
 | Service | Job |
 |---|---|
 | `db` | Postgres 18 with pgvector; data kept in a Docker volume |
 | `setup` | Runs once per start: tables, sample data, database logins, policy ingest. Safe to rerun: conversations and tickets survive. |
-| `app` | The web server, started only after `setup` succeeds; health-checked on `/health` |
+| `app` | The web server, started only after `setup` succeeds. `/health` reports ok only if the database answers, so a stopped database shows as unhealthy. |
 
 Optional settings in `.env`: `SESSION_SECRET` (so logins survive a restart), and a
 Gemini key plus model lists for more free quota (see [Models](#models)).
@@ -321,7 +321,7 @@ save nothing if a model call fails, instead of reporting an outage as a wrong an
 
 ```bash
 docker compose up -d db     # tests that touch the database use a separate helpdesk_test database
-python -m pytest            # 310 tests, about 20 seconds, no API key needed
+python -m pytest            # 317 tests, about 20 seconds, no API key needed
 ```
 
 - Built test-first (red, green, refactor); the commit history shows each failing test
@@ -434,6 +434,6 @@ app/
   voice/              Whisper and Orpheus wrappers, speakable text, voice turn
 data/policies/        the five policy documents
 evals/                real-model evaluations and their results
-tests/                310 tests (fake model; Postgres for the database tests)
+tests/                317 tests (fake model; Postgres for the database tests)
 .github/workflows/     CI: tests and Docker build on every push
 ```
