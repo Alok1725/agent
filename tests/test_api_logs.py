@@ -9,7 +9,7 @@ import pytest
 
 from app.logs import JsonFormatter
 from tests.fakes import FailingFakeModel
-from tests.test_api import answers, log_in, make_client
+from tests.test_api import answers, database_down, log_in, make_client
 
 
 @pytest.fixture
@@ -87,6 +87,14 @@ def test_healthy_health_checks_are_not_logged(lines):
     make_client(answers()).get("/health")
 
     assert lines("request") == []
+
+
+def test_an_unhealthy_health_check_is_logged_with_the_reason(lines):
+    make_client(answers(), check_database=database_down).get("/health")
+
+    assert [l["status"] for l in lines("request")] == [503]
+    [failure] = lines("health_failed")
+    assert (failure["level"], failure["error"]) == ("warning", "ConnectionError")
 
 
 def test_the_container_leaves_request_lines_to_the_app():

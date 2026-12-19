@@ -55,6 +55,7 @@ class Services:
     transcribe: Callable[[bytes, str], str]
     speak: Callable[[str], bytes]
     signer: SessionSigner
+    check_database: Callable[[], None]  # raises if the database cannot be reached
 
 
 class LoginRequest(BaseModel):

@@ -26,14 +26,18 @@ def fake_login(employee_id):
     return PEOPLE[employee_id]
 
 
-def make_client(model, transcribe=None, speak=None, tools_for=lambda who: []):
+def database_up():
+    pass
+
+
+def make_client(model, transcribe=None, speak=None, tools_for=lambda who: [], check_database=database_up):
     checkpointer = InMemorySaver()  # shared by all requests, like the real server's
 
     @asynccontextmanager
     async def open_agent(who):
         yield build_agent(model, checkpointer, tools=tools_for(who), user=who)
 
-    services = Services(fake_login, open_agent, transcribe, speak, SIGNER)
+    services = Services(fake_login, open_agent, transcribe, speak, SIGNER, check_database)
     return TestClient(create_app(services))
 
 
@@ -51,6 +55,18 @@ def test_health_check():
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def database_down():
+    raise ConnectionError("connection refused by 172.19.0.2:5432")
+
+
+def test_health_fails_when_the_database_cannot_be_reached():
+    # Before: /health said ok while the database container was stopped.
+    response = make_client(answers(), check_database=database_down).get("/health")
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "unavailable"}  # no error details for callers
 
 
 def test_login_gives_a_token_and_the_role_comes_from_the_records():
