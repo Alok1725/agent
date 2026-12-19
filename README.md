@@ -8,7 +8,7 @@ equipment) through an MCP server, raises support tickets after asking first, and
 by voice as well as text. Every question, typed or spoken, passes through the same
 layered guardrails.
 
-**Video walkthrough:** _Loom link added at submission_
+**Video walkthrough (under 5 minutes):** https://www.loom.com/share/9e4d412184ed46c9be18dcfaac30940a
 
 | Requirement | Where it lives | Proof |
 |---|---|---|
@@ -16,7 +16,7 @@ layered guardrails.
 | MCP to Postgres | `app/employees/mcp_server.py`, `client.py` | Q2 to Q5 |
 | Guardrails: injection, PII, off-topic | `app/guardrails/`, `app/rag/tool.py` | Q5 to Q8; [three evals](#other-evaluations) |
 | 10 test questions | `evals/assignment_eval.py` | [10/10](#the-10-test-questions) |
-| Voice, same guardrails | `app/voice/`, push-to-talk page | Loom; `tests/test_voice_turn.py` |
+| Voice, same guardrails | `app/voice/`, push-to-talk page | [Loom](https://www.loom.com/share/9e4d412184ed46c9be18dcfaac30940a); `tests/test_voice_turn.py` |
 | Bonus: ticket tool with confirmation | `app/tickets/` | Q10 |
 | `docker-compose.yml`, `.env.example` | repository root | [Quick start](#quick-start-docker) |
 
